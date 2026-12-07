@@ -1,7 +1,8 @@
-// Main application controller for the "aisle" Smart Cart browser simulation
+// Main application controller combining the First-Person 3D Greenway Market store
+// with the handlebar-mounted "aisle" Smart Cart 024 tablet interface
+
 import {
   CATALOG,
-  CHECKOUT_POS,
   DEFAULT_SAMPLE_IDS,
   ENTRANCE_POS,
   LARGE_TRIP_IDS,
@@ -9,26 +10,45 @@ import {
   getCatalogItem,
 } from './data.js';
 import { StoreMapRenderer } from './map.js';
+import { Store3DEngine } from './store3d.js';
 import { SessionTelemetry } from './telemetry.js';
 
 const telemetry = new SessionTelemetry();
 
 const state = {
   view: 'scan', // 'scan' | 'review' | 'map'
+  tabletFocused: true, // true during Scan/Review or when user expands tablet
   items: [],
   selectedId: null,
-  packedIds: new Set(),
+  packedIds: new Set(), // items ticked off on the smart cart tablet
+  basket: [], // physical items picked off 3D store shelves into the wire cart basket
   cartPos: { ...ENTRANCE_POS },
+  cartYaw: 0.08,
   routeToCheckout: false,
   isScanning: false,
-  autoMoveCart: true,
-  showHardwareFrame: true,
+  nearbyInteraction: null,
+  activeShelf: null,
+  autoTickOnPick: false,
+  allowMapTeleport: false,
   preset: 'fresh',
 };
 
-// DOM references
 const els = {
-  stage: document.getElementById('cart-stage'),
+  simShell: document.getElementById('sim-shell'),
+  canvas3d: document.getElementById('store-3d-canvas'),
+  btnOpenBasket: document.getElementById('btn-open-basket'),
+  hudBasketCount: document.getElementById('hud-basket-count'),
+  basketVisualItems: document.getElementById('basket-visual-items'),
+  shopToast: document.getElementById('shop-toast'),
+  steerButtons: document.querySelectorAll('[data-steer]'),
+  nearbyWrap: document.getElementById('nearby-prompt-wrap'),
+  btnNearbyAction: document.getElementById('btn-nearby-action'),
+  nearbyIcon: document.getElementById('nearby-action-icon'),
+  nearbyTitle: document.getElementById('nearby-action-title'),
+  nearbySub: document.getElementById('nearby-action-sub'),
+  btnToggleFocus: document.getElementById('btn-toggle-focus'),
+  tabletFocusLabel: document.getElementById('tablet-focus-label'),
+  // Tablet chrome & views
   stepScan: document.getElementById('step-scan'),
   stepMap: document.getElementById('step-map'),
   viewScan: document.getElementById('view-scan'),
@@ -50,13 +70,26 @@ const els = {
   listFooter: document.getElementById('list-footer-summary'),
   mapContainer: document.getElementById('store-map-canvas'),
   detailCard: document.getElementById('item-detail-card'),
-  // Demo controls outside hardware bezel
+  // Modals
+  shelfModal: document.getElementById('shelf-modal'),
+  shelfModalBadge: document.getElementById('shelf-modal-badge'),
+  shelfModalTitle: document.getElementById('shelf-modal-title'),
+  shelfModalSub: document.getElementById('shelf-modal-sub'),
+  shelfTiersBody: document.getElementById('shelf-tiers-body'),
+  btnCloseShelf: document.getElementById('btn-close-shelf'),
+  basketModal: document.getElementById('basket-modal'),
+  basketModalBody: document.getElementById('basket-modal-body'),
+  btnCloseBasket: document.getElementById('btn-close-basket'),
+  checkoutModal: document.getElementById('checkout-modal'),
+  checkoutModalBody: document.getElementById('checkout-modal-body'),
+  btnCloseCheckout: document.getElementById('btn-close-checkout'),
+  // Test controls
   controlsToggle: document.getElementById('demo-controls-toggle'),
   controlsPanel: document.getElementById('demo-controls-panel'),
   controlsClose: document.getElementById('demo-controls-close'),
   presetButtons: document.querySelectorAll('[data-preset]'),
-  toggleAutoMove: document.getElementById('toggle-auto-move'),
-  toggleHardware: document.getElementById('toggle-hardware'),
+  toggleAutoTick: document.getElementById('toggle-auto-tick'),
+  toggleMapTeleport: document.getElementById('toggle-map-teleport'),
   btnResetDemo: document.getElementById('btn-reset-demo'),
   btnExportJson: document.getElementById('btn-export-json'),
   btnExportCsv: document.getElementById('btn-export-csv'),
@@ -64,30 +97,65 @@ const els = {
 };
 
 let mapRenderer = null;
+let store3d = null;
+let toastTimer = null;
+
+function isAnyModalOpen() {
+  return !els.shelfModal.hidden || !els.basketModal.hidden || !els.checkoutModal.hidden;
+}
+
+function sync3DActiveState() {
+  if (!store3d) return;
+  const shouldDrive = state.view === 'map' && !state.tabletFocused && !isAnyModalOpen();
+  store3d.setActive(shouldDrive);
+}
+
+function showToast(message) {
+  els.shopToast.textContent = message;
+  els.shopToast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.shopToast.hidden = true;
+  }, 2800);
+}
 
 function loadPreset(presetName, { logReset = true } = {}) {
   state.preset = presetName;
   state.isScanning = false;
   state.routeToCheckout = false;
-  state.cartPos = { ...ENTRANCE_POS };
   state.packedIds = new Set();
+  state.basket = [];
+  closeAllModals();
 
   if (presetName === 'midshop') {
-    // Matches the exact Store Map screenshot state (2 of 6 packed, Bananas selected)
     state.items = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
     state.packedIds.add('bananas');
     state.packedIds.add('avocados');
-    state.selectedId = 'bananas';
+    // Pre-populate physical basket with Bananas & Avocados to match midshop state
+    state.basket.push(
+      { key: 'bananas', catalogId: 'bananas', name: 'Bananas', qty: '6 pieces', price: 1.89, color: '#e8c93a', sectionTitle: 'Produce · P1' },
+      { key: 'avocados', catalogId: 'avocados', name: 'Avocados', qty: '2 pieces', price: 2.99, color: '#3c5733', sectionTitle: 'Produce · P2' }
+    );
+    state.selectedId = 'sourdough';
     state.view = 'map';
+    state.tabletFocused = false;
   } else if (presetName === 'large') {
     state.items = LARGE_TRIP_IDS.map((id) => ({ ...getCatalogItem(id) }));
     state.selectedId = state.items[0].id;
     state.view = 'scan';
+    state.tabletFocused = true;
   } else {
-    // Default fresh end-to-end demo starting at Scan list
     state.items = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
     state.selectedId = state.items[0].id;
     state.view = 'scan';
+    state.tabletFocused = true;
+  }
+
+  if (store3d) {
+    store3d.resetToEntrance();
+    const pose = store3d.getMapPose();
+    state.cartPos = { x: pose.x, y: pose.y };
+    state.cartYaw = pose.yaw;
   }
 
   if (logReset) {
@@ -95,23 +163,49 @@ function loadPreset(presetName, { logReset = true } = {}) {
   }
 
   renderAll();
+  sync3DActiveState();
 }
 
 function setView(nextView) {
-  if (state.view === nextView) return;
   state.view = nextView;
+  if (nextView === 'map') {
+    state.tabletFocused = false;
+  } else {
+    state.tabletFocused = true;
+  }
   telemetry.log('view_change', { view: nextView });
   renderAll();
+  sync3DActiveState();
+}
+
+function setTabletFocused(focused) {
+  if (state.view !== 'map') return;
+  state.tabletFocused = focused;
+  telemetry.log('tablet_focus_toggled', { focused });
+  renderLayoutPosture();
+  sync3DActiveState();
 }
 
 function renderAll() {
+  renderLayoutPosture();
   renderTopSteps();
   renderVisibleScreen();
   renderPaperList();
   renderReviewScreen();
   renderGroceryList();
   renderMapAndDetail();
+  renderBasketHUD();
+  renderNearbyPrompt();
   renderDemoControls();
+}
+
+function renderLayoutPosture() {
+  els.simShell.classList.toggle('is-tablet-focused', state.tabletFocused);
+  const showToggle = state.view === 'map';
+  els.btnToggleFocus.hidden = !showToggle;
+  els.tabletFocusLabel.textContent = state.tabletFocused
+    ? '⤡ Back to aisle'
+    : '⤢ Expand tablet';
 }
 
 function renderTopSteps() {
@@ -126,16 +220,13 @@ function renderVisibleScreen() {
   els.viewScan.hidden = state.view !== 'scan';
   els.viewReview.hidden = state.view !== 'review';
   els.viewMap.hidden = state.view !== 'map';
-  els.stage.classList.toggle('is-frameless', !state.showHardwareFrame);
 }
 
 function renderPaperList() {
   els.paperList.innerHTML = '';
-  const visibleItems = state.items.slice(0, 8);
-  for (const item of visibleItems) {
+  for (const item of state.items.slice(0, 8)) {
     const li = document.createElement('li');
     li.className = 'paper-list-row';
-    li.dataset.itemId = item.id;
     li.innerHTML = `
       <span class="paper-checkbox" aria-hidden="true"></span>
       <span class="paper-item-name">${escapeHtml(item.name)}</span>
@@ -155,15 +246,13 @@ function triggerScanAnimation() {
 
   const rows = Array.from(els.paperList.querySelectorAll('.paper-list-row'));
   rows.forEach((row, idx) => {
-    setTimeout(() => {
-      row.classList.add('is-matched');
-    }, 150 + idx * 110);
+    setTimeout(() => row.classList.add('is-matched'), 140 + idx * 105);
   });
 
-  const totalDelay = 350 + rows.length * 110 + 260;
+  const totalDelay = 340 + rows.length * 105 + 240;
   setTimeout(() => {
     els.scannerStatus.textContent = `Matched ${state.items.length} items to Greenway Market`;
-  }, totalDelay - 220);
+  }, totalDelay - 200);
 
   setTimeout(() => {
     state.isScanning = false;
@@ -171,11 +260,10 @@ function triggerScanAnimation() {
     els.btnScanSample.disabled = false;
     els.scannerStatus.textContent = 'Position your paper list inside the guide';
     setView('review');
-  }, totalDelay + 240);
+  }, totalDelay + 220);
 }
 
 function renderReviewScreen() {
-  if (!els.reviewList) return;
   els.reviewList.innerHTML = '';
   els.reviewCount.textContent = `${state.items.length} ${state.items.length === 1 ? 'item' : 'items'} matched`;
 
@@ -189,39 +277,30 @@ function renderReviewScreen() {
         <div class="review-item-meta">${escapeHtml(item.qty)} · ${escapeHtml(item.shortLocation)} · ${escapeHtml(item.shelfDetail)}</div>
       </div>
       <span class="review-match-pill">Matched</span>
-      <button type="button" class="review-remove-btn" aria-label="Remove ${escapeHtml(item.name)}" title="Remove item">×</button>
+      <button type="button" class="review-remove-btn" aria-label="Remove ${escapeHtml(item.name)}">×</button>
     `;
-    row.querySelector('.review-remove-btn').addEventListener('click', () => {
-      removeItemFromList(item.id);
-    });
+    row.querySelector('.review-remove-btn').addEventListener('click', () => removeItemFromList(item.id));
     els.reviewList.appendChild(row);
   });
 
-  // Render quick-add catalog suggestions not already in the list
   const existingIds = new Set(state.items.map((i) => i.id));
   const suggestions = CATALOG.filter((c) => !existingIds.has(c.id)).slice(0, 8);
   els.catalogChips.innerHTML = '';
-
   for (const sug of suggestions) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'catalog-chip';
     chip.innerHTML = `<span class="chip-plus">+</span> ${escapeHtml(sug.name)} <span class="chip-loc">${escapeHtml(sug.shortLocation)}</span>`;
-    chip.addEventListener('click', () => {
-      addItemToList({ ...sug });
-    });
+    chip.addEventListener('click', () => addItemToList({ ...sug }));
     els.catalogChips.appendChild(chip);
   }
-
   els.btnOpenMap.disabled = state.items.length === 0;
 }
 
 function addItemToList(item) {
   if (state.items.some((i) => i.id === item.id)) return;
   state.items.push(item);
-  if (!state.selectedId) {
-    state.selectedId = item.id;
-  }
+  if (!state.selectedId) state.selectedId = item.id;
   state.routeToCheckout = false;
   telemetry.log('list_item_added', { itemId: item.id, name: item.name, location: item.shortLocation });
   renderAll();
@@ -231,18 +310,13 @@ function removeItemFromList(itemId) {
   const removed = state.items.find((i) => i.id === itemId);
   state.items = state.items.filter((i) => i.id !== itemId);
   state.packedIds.delete(itemId);
-  if (state.selectedId === itemId) {
-    state.selectedId = state.items[0]?.id || null;
-  }
-  if (removed) {
-    telemetry.log('list_item_removed', { itemId, name: removed.name });
-  }
+  if (state.selectedId === itemId) state.selectedId = state.items[0]?.id || null;
+  if (removed) telemetry.log('list_item_removed', { itemId, name: removed.name });
   renderAll();
 }
 
 function renderGroceryList() {
   els.groceryList.innerHTML = '';
-
   state.items.forEach((item, idx) => {
     const isSelected = !state.routeToCheckout && state.selectedId === item.id;
     const isPacked = state.packedIds.has(item.id);
@@ -251,7 +325,6 @@ function renderGroceryList() {
     row.className = `grocery-row${isSelected ? ' is-selected' : ''}${isPacked ? ' is-packed' : ''}`;
     row.setAttribute('role', 'button');
     row.setAttribute('tabindex', '0');
-    row.setAttribute('aria-pressed', String(isSelected));
 
     row.innerHTML = `
       <span class="item-index-badge${isSelected ? ' is-selected' : ''}">${idx + 1}</span>
@@ -262,7 +335,7 @@ function renderGroceryList() {
       <button
         type="button"
         class="grocery-check-btn${isPacked ? ' is-checked' : ''}"
-        aria-label="${isPacked ? 'Remove ' + escapeHtml(item.name) + ' from cart' : 'Mark ' + escapeHtml(item.name) + ' in cart'}"
+        aria-label="${isPacked ? 'Uncheck' : 'Check'} ${escapeHtml(item.name)}"
         aria-pressed="${String(isPacked)}"
       >
         ${isPacked ? '<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M2.5 7.3L5.6 10.3L11.5 3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
@@ -272,15 +345,6 @@ function renderGroceryList() {
     row.addEventListener('click', (e) => {
       if (e.target.closest('.grocery-check-btn')) return;
       selectItem(item.id, 'list');
-    });
-
-    row.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        selectItem(item.id, 'keyboard');
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        togglePackItem(item.id);
-      }
     });
 
     row.querySelector('.grocery-check-btn').addEventListener('click', (e) => {
@@ -293,12 +357,10 @@ function renderGroceryList() {
 
   const packedCount = state.items.filter((i) => state.packedIds.has(i.id)).length;
   const totalCount = state.items.length;
-
-  if (totalCount > 0 && packedCount === totalCount) {
-    els.listFooter.innerHTML = `<strong>${packedCount}</strong> of ${totalCount} in cart · All done!`;
-  } else {
-    els.listFooter.innerHTML = `<strong>${packedCount}</strong> of ${totalCount} in cart · Tick again to undo`;
-  }
+  els.listFooter.innerHTML =
+    totalCount > 0 && packedCount === totalCount
+      ? `<strong>${packedCount}</strong> of ${totalCount} in cart · Push cart to Checkouts!`
+      : `<strong>${packedCount}</strong> of ${totalCount} in cart · Tick again to undo`;
 }
 
 function selectItem(itemId, source = 'list') {
@@ -327,31 +389,10 @@ function togglePackItem(itemId) {
     telemetry.log('item_unpacked', { itemId, name: item.name, packedCount: state.packedIds.size });
   }
 
-  // Keep user oriented on the item they interacted with (or guide to checkouts if trip complete)
   const allPacked = state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
-
-  if (willPack && state.autoMoveCart && mapRenderer) {
-    mapRenderer.animateCartAlongRoute(
-      state.cartPos,
-      item.accessPoint,
-      (pos) => {
-        state.cartPos = pos;
-        mapRenderer.render(getMapRenderState());
-      },
-      (finalPos) => {
-        state.cartPos = finalPos;
-        if (allPacked) {
-          state.routeToCheckout = true;
-          telemetry.log('trip_completed', { itemCount: state.items.length });
-        }
-        renderGroceryList();
-        renderMapAndDetail();
-        renderDemoControls();
-      }
-    );
-  } else if (allPacked) {
+  if (allPacked) {
     state.routeToCheckout = true;
-    telemetry.log('trip_completed', { itemCount: state.items.length });
+    showToast('All items ticked! Push your cart to Checkouts at the front.');
   }
 
   renderGroceryList();
@@ -365,6 +406,7 @@ function getMapRenderState() {
     selectedId: state.selectedId,
     packedIds: state.packedIds,
     cartPos: state.cartPos,
+    cartYaw: state.cartYaw,
     routeToCheckout: state.routeToCheckout,
   };
 }
@@ -380,31 +422,17 @@ function renderMapAndDetail() {
         renderMapAndDetail();
       },
       onWalkwayClick: (targetPos) => {
-        telemetry.log('cart_moved', { x: Math.round(targetPos.x), y: Math.round(targetPos.y), method: 'click' });
-        mapRenderer.animateCartAlongRoute(
-          state.cartPos,
-          targetPos,
-          (pos) => {
-            state.cartPos = pos;
-            mapRenderer.render(getMapRenderState());
-          },
-          (finalPos) => {
-            state.cartPos = finalPos;
-            renderDemoControls();
-          }
-        );
+        if (!state.allowMapTeleport) return;
+        store3d?.setMapPosition(targetPos.x, targetPos.y);
       },
-      onCartDrag: (pos, finished) => {
-        state.cartPos = pos;
-        mapRenderer.render(getMapRenderState());
-        if (finished) {
-          telemetry.log('cart_moved', { x: Math.round(pos.x), y: Math.round(pos.y), method: 'drag' });
-          renderDemoControls();
-        }
+      onCartDrag: (pos) => {
+        if (!state.allowMapTeleport) return;
+        store3d?.setMapPosition(pos.x, pos.y);
       },
     });
   }
 
+  mapRenderer.setTeleportEnabled(state.allowMapTeleport);
   mapRenderer.render(getMapRenderState());
   renderDetailBanner();
 }
@@ -413,28 +441,21 @@ function renderDetailBanner() {
   if (state.routeToCheckout) {
     const packedCount = state.items.filter((i) => state.packedIds.has(i.id)).length;
     els.detailCard.innerHTML = `
-      <div class="detail-badge is-checkout" aria-hidden="true">✓</div>
+      <div class="detail-badge" aria-hidden="true">✓</div>
       <div class="detail-primary">
-        <div class="detail-title">Ready for Checkouts</div>
-        <div class="detail-sub">${packedCount} of ${state.items.length} items packed in cart</div>
+        <div class="detail-title">Head to Checkouts</div>
+        <div class="detail-sub">${packedCount} of ${state.items.length} ticked · ${state.basket.length} in basket</div>
       </div>
       <div class="detail-divider" aria-hidden="true"></div>
       <div class="detail-col">
         <div class="detail-label">NEXT STOP</div>
         <div class="detail-value">Front Checkouts · Lanes 01–03</div>
       </div>
-      <div class="detail-col detail-col-action">
-        <button type="button" class="detail-checkout-btn" id="btn-roll-checkout">Move cart here →</button>
+      <div class="detail-col detail-col-look">
+        <div class="detail-label">FINISH TRIP</div>
+        <div class="detail-look-value">Push cart to checkout lanes &amp; press E</div>
       </div>
     `;
-    const rollBtn = document.getElementById('btn-roll-checkout');
-    rollBtn?.addEventListener('click', () => {
-      telemetry.log('cart_moved', { x: CHECKOUT_POS.x, y: CHECKOUT_POS.y, method: 'checkout_cta' });
-      mapRenderer.animateCartAlongRoute(state.cartPos, CHECKOUT_POS, (pos) => {
-        state.cartPos = pos;
-        mapRenderer.render(getMapRenderState());
-      });
-    });
     return;
   }
 
@@ -444,7 +465,7 @@ function renderDetailBanner() {
     els.detailCard.innerHTML = `
       <div class="detail-primary">
         <div class="detail-title">No items on your list yet</div>
-        <div class="detail-sub">Click "Review my list" to add groceries.</div>
+        <div class="detail-sub">Tap "Review my list" to add groceries.</div>
       </div>
     `;
     return;
@@ -468,15 +489,357 @@ function renderDetailBanner() {
   `;
 }
 
+// =========================================================
+// PHYSICAL BASKET, SHELF BROWSING & CHECKOUT FLOW
+// =========================================================
+
+function renderNearbyPrompt() {
+  const nearby = state.nearbyInteraction;
+  if (!nearby || state.view !== 'map' || state.tabletFocused || isAnyModalOpen()) {
+    els.nearbyWrap.hidden = true;
+    return;
+  }
+
+  els.nearbyWrap.hidden = false;
+  if (nearby.type === 'checkout') {
+    els.nearbyIcon.textContent = '✓';
+    els.nearbyTitle.textContent = 'Check out at Lane 01';
+    els.nearbySub.textContent = `${state.basket.length} item${state.basket.length === 1 ? '' : 's'} in your basket · Press E or click`;
+  } else {
+    els.nearbyIcon.textContent = '🛍';
+    els.nearbyTitle.textContent = `Browse ${nearby.section.title}`;
+    els.nearbySub.textContent = `${nearby.section.bayTag} · Press E or click shelf`;
+  }
+}
+
+function renderBasketHUD() {
+  els.hudBasketCount.textContent = String(state.basket.length);
+  els.basketVisualItems.innerHTML = '';
+  for (const item of state.basket.slice(0, 7)) {
+    const token = document.createElement('div');
+    token.className = 'basket-mini-token';
+    token.style.background = item.color || '#355c47';
+    // Keep text contrast high on pale packages
+    if (item.color === '#eef2f5' || item.color === '#ebe2cc' || item.color === '#e8c93a' || item.color === '#efd341') {
+      token.style.color = '#1b2922';
+    }
+    token.textContent = item.name;
+    els.basketVisualItems.appendChild(token);
+  }
+  if (state.basket.length > 7) {
+    const more = document.createElement('div');
+    more.className = 'basket-mini-token';
+    more.style.background = '#1d362a';
+    more.textContent = `+${state.basket.length - 7} more`;
+    els.basketVisualItems.appendChild(more);
+  }
+}
+
+function openShelfModal(section) {
+  state.activeShelf = section;
+  telemetry.log('shelf_opened', { sectionId: section.id, title: section.title });
+
+  els.shelfModalBadge.textContent = section.bayTag.toUpperCase();
+  els.shelfModalTitle.textContent = section.title;
+  els.shelfModalSub.textContent = `${section.subtitle} — Click any item to put it in your cart basket.`;
+
+  renderShelfTiers(section);
+  els.shelfModal.hidden = false;
+  renderNearbyPrompt();
+  sync3DActiveState();
+}
+
+function renderShelfTiers(section) {
+  els.shelfTiersBody.innerHTML = '';
+
+  for (const tier of section.tiers) {
+    const block = document.createElement('div');
+    block.className = 'shelf-tier-block';
+    block.innerHTML = `
+      <div class="shelf-tier-label">
+        <span>${escapeHtml(tier.label)}</span>
+      </div>
+      <div class="shelf-products-grid"></div>
+    `;
+
+    const grid = block.querySelector('.shelf-products-grid');
+
+    for (const prod of tier.products) {
+      const prodKey = prod.catalogId || prod.id;
+      const inBasket = state.basket.some((b) => b.key === prodKey);
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `shelf-product-card${inBasket ? ' in-basket' : ''}`;
+      card.innerHTML = `
+        <div class="product-pkg-preview" style="background:${prod.accent}55">
+          <div class="pkg-shape pkg-${prod.pkgType}" style="background:${prod.color}; color:${isLightHex(prod.color) ? '#1b2922' : '#ffffff'}; border: 1.5px solid ${prod.accent};">
+            ${escapeHtml(prod.name.slice(0, 3).toUpperCase())}
+          </div>
+        </div>
+        <div class="product-card-name">${escapeHtml(prod.name)}</div>
+        <div class="product-card-cue">${escapeHtml(prod.visualCue)} · ${escapeHtml(prod.qty)}</div>
+        <div class="product-card-foot">
+          <span>$${prod.price.toFixed(2)}</span>
+          <span class="product-action-pill">${inBasket ? 'In basket ✓' : '+ Put in cart'}</span>
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        toggleBasketProduct(prod, section);
+        renderShelfTiers(section);
+      });
+
+      grid.appendChild(card);
+    }
+
+    els.shelfTiersBody.appendChild(block);
+  }
+}
+
+function toggleBasketProduct(prod, section) {
+  const prodKey = prod.catalogId || prod.id;
+  const existingIdx = state.basket.findIndex((b) => b.key === prodKey);
+  const matchingListItem = state.items.find(
+    (item) =>
+      item.id === prod.catalogId ||
+      item.name.toLowerCase() === prod.name.toLowerCase()
+  );
+
+  if (existingIdx >= 0) {
+    state.basket.splice(existingIdx, 1);
+    telemetry.log('basket_item_removed', { name: prod.name, sectionId: section.id });
+    showToast(`Put ${prod.name} back on the shelf`);
+  } else {
+    state.basket.push({
+      key: prodKey,
+      catalogId: prod.catalogId || null,
+      name: prod.name,
+      qty: prod.qty,
+      price: prod.price,
+      color: prod.color,
+      sectionTitle: section.title,
+    });
+    telemetry.log('basket_item_added', {
+      name: prod.name,
+      sectionId: section.id,
+      onList: Boolean(matchingListItem),
+    });
+
+    if (state.autoTickOnPick && matchingListItem) {
+      state.packedIds.add(matchingListItem.id);
+      renderGroceryList();
+      renderMapAndDetail();
+      showToast(`Added ${prod.name} to basket & ticked on tablet!`);
+    } else {
+      showToast(`Put ${prod.name} in basket — tick it off on your cart screen`);
+    }
+  }
+
+  renderBasketHUD();
+  renderDemoControls();
+}
+
+function openBasketModal() {
+  renderBasketModalBody();
+  els.basketModal.hidden = false;
+  renderNearbyPrompt();
+  sync3DActiveState();
+}
+
+function renderBasketModalBody() {
+  if (state.basket.length === 0) {
+    els.basketModalBody.innerHTML = `
+      <div class="basket-empty">
+        Your wire basket is empty.<br />
+        Push your cart to an aisle or department and press <strong>E</strong> (or click the shelf) to pick up groceries.
+      </div>
+    `;
+    return;
+  }
+
+  els.basketModalBody.innerHTML = '';
+  const total = state.basket.reduce((sum, i) => sum + i.price, 0);
+
+  for (const item of state.basket) {
+    const row = document.createElement('div');
+    row.className = 'basket-item-row';
+    row.innerHTML = `
+      <div>
+        <strong>${escapeHtml(item.name)}</strong>
+        <div class="basket-item-meta">${escapeHtml(item.qty)} · Picked from ${escapeHtml(item.sectionTitle)} · $${item.price.toFixed(2)}</div>
+      </div>
+      <button type="button" class="secondary-white-btn">Return to shelf</button>
+    `;
+    row.querySelector('button').addEventListener('click', () => {
+      state.basket = state.basket.filter((b) => b.key !== item.key);
+      telemetry.log('basket_item_removed', { name: item.name, source: 'basket_modal' });
+      renderBasketHUD();
+      renderBasketModalBody();
+      renderDemoControls();
+    });
+    els.basketModalBody.appendChild(row);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'basket-item-row';
+  foot.innerHTML = `<strong>Estimated basket total (${state.basket.length} items)</strong><strong>$${total.toFixed(2)}</strong>`;
+  els.basketModalBody.appendChild(foot);
+}
+
+function openCheckoutModal() {
+  const summary = telemetry.getSummary();
+
+  // Compare physical basket against the user's grocery list
+  const matched = [];
+  const missed = [];
+  const usedBasketKeys = new Set();
+
+  for (const listItem of state.items) {
+    const found = state.basket.find(
+      (b) =>
+        !usedBasketKeys.has(b.key) &&
+        (b.catalogId === listItem.id || b.name.toLowerCase() === listItem.name.toLowerCase())
+    );
+    if (found) {
+      usedBasketKeys.add(found.key);
+      matched.push({ listItem, basketItem: found, ticked: state.packedIds.has(listItem.id) });
+    } else {
+      missed.push(listItem);
+    }
+  }
+
+  const extras = state.basket.filter((b) => !usedBasketKeys.has(b.key));
+  const totalPrice = state.basket.reduce((sum, b) => sum + b.price, 0);
+  const tickedCount = state.items.filter((i) => state.packedIds.has(i.id)).length;
+
+  telemetry.log('checkout_completed', {
+    matchedCount: matched.length,
+    listCount: state.items.length,
+    missedCount: missed.length,
+    extraCount: extras.length,
+    tickedCount,
+    distanceM: summary.distanceM,
+    elapsedSec: summary.elapsedSec,
+  });
+
+  const mins = Math.floor(summary.elapsedSec / 60);
+  const secs = summary.elapsedSec % 60;
+  const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+
+  els.checkoutModalBody.innerHTML = `
+    <div class="receipt-score-grid">
+      <div class="receipt-stat">
+        <div class="receipt-stat-label">List Accuracy</div>
+        <div class="receipt-stat-val">${matched.length}/${state.items.length}</div>
+      </div>
+      <div class="receipt-stat">
+        <div class="receipt-stat-label">Tablet Ticked</div>
+        <div class="receipt-stat-val">${tickedCount}/${state.items.length}</div>
+      </div>
+      <div class="receipt-stat">
+        <div class="receipt-stat-label">Trip Time</div>
+        <div class="receipt-stat-val">${timeStr}</div>
+      </div>
+      <div class="receipt-stat">
+        <div class="receipt-stat-label">Cart Distance</div>
+        <div class="receipt-stat-val">${summary.distanceM} m</div>
+      </div>
+    </div>
+
+    <div class="receipt-section">
+      <h3>Grocery List Verification</h3>
+      <ul class="receipt-list">
+        ${matched
+          .map(
+            (m) => `
+          <li>
+            <span>✓ <strong>${escapeHtml(m.listItem.name)}</strong> (${escapeHtml(m.basketItem.qty)})</span>
+            <span class="tag-ok">${m.ticked ? 'In basket & ticked' : 'In basket (not ticked)'} · $${m.basketItem.price.toFixed(2)}</span>
+          </li>`
+          )
+          .join('')}
+        ${missed
+          .map(
+            (m) => `
+          <li>
+            <span>✕ <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.shortLocation)})</span>
+            <span class="tag-miss">Missing from basket</span>
+          </li>`
+          )
+          .join('')}
+        ${extras
+          .map(
+            (e) => `
+          <li>
+            <span>+ <strong>${escapeHtml(e.name)}</strong> (${escapeHtml(e.sectionTitle)})</span>
+            <span class="tag-warn">Extra / not on list · $${e.price.toFixed(2)}</span>
+          </li>`
+          )
+          .join('')}
+      </ul>
+    </div>
+
+    <div class="receipt-section">
+      <h3>Receipt Total &amp; Study Telemetry</h3>
+      <ul class="receipt-list">
+        <li><span>Total rung up (${state.basket.length} items)</span><strong>$${totalPrice.toFixed(2)}</strong></li>
+        <li><span>Shelves browsed</span><strong>${summary.shelvesOpened}</strong></li>
+        <li><span>Smart cart item taps</span><strong>${summary.selects}</strong></li>
+      </ul>
+    </div>
+
+    <div class="checkout-actions-row">
+      <button type="button" id="btn-checkout-json" class="secondary-white-btn">Export session JSON</button>
+      <button type="button" id="btn-checkout-csv" class="secondary-white-btn">Export CSV</button>
+      <button type="button" id="btn-checkout-restart" class="primary-lime-btn" style="width:auto; padding:9px 18px;">Start new trip →</button>
+    </div>
+  `;
+
+  document.getElementById('btn-checkout-json').addEventListener('click', exportJSON);
+  document.getElementById('btn-checkout-csv').addEventListener('click', exportCSV);
+  document.getElementById('btn-checkout-restart').addEventListener('click', () => loadPreset('fresh'));
+
+  els.checkoutModal.hidden = false;
+  renderNearbyPrompt();
+  sync3DActiveState();
+}
+
+function closeAllModals() {
+  els.shelfModal.hidden = true;
+  els.basketModal.hidden = true;
+  els.checkoutModal.hidden = true;
+  state.activeShelf = null;
+  renderNearbyPrompt();
+  sync3DActiveState();
+}
+
+function triggerNearbyInteraction(interaction = state.nearbyInteraction) {
+  if (!interaction) return;
+  if (interaction.type === 'checkout') {
+    openCheckoutModal();
+  } else if (interaction.type === 'shelf') {
+    openShelfModal(interaction.section);
+  }
+}
+
 function renderDemoControls() {
   els.presetButtons.forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.preset === state.preset);
   });
-  els.toggleAutoMove.checked = state.autoMoveCart;
-  els.toggleHardware.checked = state.showHardwareFrame;
+  els.toggleAutoTick.checked = state.autoTickOnPick;
+  els.toggleMapTeleport.checked = state.allowMapTeleport;
 
-  const summary = telemetry.getSummary();
-  els.telemetrySummary.textContent = `${summary.totalEvents} events · ${summary.packs} packed · ${summary.selects} item taps · ${summary.cartMoves} cart moves`;
+  const s = telemetry.getSummary();
+  els.telemetrySummary.textContent = `${s.distanceM}m pushed · ${s.shelvesOpened} shelves · ${state.basket.length} in basket · ${s.packs} ticked`;
+}
+
+function exportJSON() {
+  downloadFile(`aisle-session-${telemetry.sessionId}.json`, telemetry.toJSON(), 'application/json');
+}
+
+function exportCSV() {
+  downloadFile(`aisle-session-${telemetry.sessionId}.csv`, telemetry.toCSV(), 'text/csv');
 }
 
 function downloadFile(filename, content, mimeType) {
@@ -491,6 +854,14 @@ function downloadFile(filename, content, mimeType) {
   URL.revokeObjectURL(url);
 }
 
+function isLightHex(hex) {
+  if (!hex || hex[0] !== '#') return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return r * 0.299 + g * 0.587 + b * 0.114 > 186;
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -499,57 +870,125 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function init3DEngine() {
+  store3d = new Store3DEngine(els.canvas3d, {
+    onPoseChange: (pose) => {
+      state.cartPos = { x: pose.x, y: pose.y };
+      state.cartYaw = pose.yaw;
+      telemetry.setDistanceM(pose.distanceM);
+      if (mapRenderer) {
+        mapRenderer.updateCartPose(state.cartPos, state.cartYaw);
+      }
+    },
+    onNearbyChange: (nearby) => {
+      state.nearbyInteraction = nearby;
+      renderNearbyPrompt();
+    },
+    onSceneClick: (nearby) => {
+      if (state.view === 'map' && !state.tabletFocused && !isAnyModalOpen()) {
+        triggerNearbyInteraction(nearby);
+      }
+    },
+  });
+}
+
 function bindEvents() {
   els.stepScan.addEventListener('click', () => setView('scan'));
   els.stepMap.addEventListener('click', () => setView('map'));
-
   els.btnScanSample.addEventListener('click', triggerScanAnimation);
   els.btnBackToScan.addEventListener('click', () => setView('scan'));
   els.btnOpenMap.addEventListener('click', () => setView('map'));
   els.btnReviewList.addEventListener('click', () => setView('review'));
 
+  els.btnToggleFocus.addEventListener('click', () => setTabletFocused(!state.tabletFocused));
+  els.btnNearbyAction.addEventListener('click', () => triggerNearbyInteraction());
+  els.btnOpenBasket.addEventListener('click', openBasketModal);
+
+  els.btnCloseShelf.addEventListener('click', closeAllModals);
+  els.btnCloseBasket.addEventListener('click', closeAllModals);
+  els.btnCloseCheckout.addEventListener('click', closeAllModals);
+
+  // Close modals when clicking dimmed backdrop
+  for (const modal of [els.shelfModal, els.basketModal, els.checkoutModal]) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeAllModals();
+    });
+  }
+
+  // On-screen steering pad press/hold handlers
+  const activeSteer = { up: false, down: false, left: false, right: false };
+  const updatePad = () => {
+    const fwd = (activeSteer.up ? 1 : 0) - (activeSteer.down ? 1 : 0);
+    const turn = (activeSteer.right ? 1 : 0) - (activeSteer.left ? 1 : 0);
+    store3d?.setPadInput(fwd, turn);
+  };
+
+  els.steerButtons.forEach((btn) => {
+    const dir = btn.dataset.steer;
+    const press = (e) => {
+      e.preventDefault();
+      activeSteer[dir] = true;
+      btn.classList.add('is-pressed');
+      updatePad();
+    };
+    const release = () => {
+      activeSteer[dir] = false;
+      btn.classList.remove('is-pressed');
+      updatePad();
+    };
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('pointercancel', release);
+  });
+
+  // Custom item form in Review screen
   els.customItemForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = els.customItemInput.value.trim();
     if (!raw) return;
-
-    // Check if an existing catalog item matches the typed query
     const lower = raw.toLowerCase();
     const existingCatalog = CATALOG.find(
-      (c) =>
-        c.name.toLowerCase() === lower ||
-        c.name.toLowerCase().includes(lower)
+      (c) => c.name.toLowerCase() === lower || c.name.toLowerCase().includes(lower)
     );
     const alreadyInList = existingCatalog && state.items.some((i) => i.id === existingCatalog.id);
     const toAdd = existingCatalog && !alreadyInList ? { ...existingCatalog } : createCustomItem(raw);
-
     addItemToList(toAdd);
     els.customItemInput.value = '';
   });
 
-  // Keyboard shortcuts for Store Map view
+  // Global keyboard shortcuts (E = interact/shelf, Tab = expand tablet, Esc = close modal)
   window.addEventListener('keydown', (e) => {
-    if (state.view !== 'map') return;
     if (document.activeElement?.tagName === 'INPUT') return;
-    if (state.items.length === 0) return;
 
-    const currentIdx = state.items.findIndex((i) => i.id === state.selectedId);
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'Escape' && isAnyModalOpen()) {
       e.preventDefault();
-      const next = state.items[(currentIdx + 1) % state.items.length];
-      selectItem(next.id, 'keyboard');
-    } else if (e.key === 'ArrowUp') {
+      closeAllModals();
+      return;
+    }
+
+    if (e.key === 'Tab' && state.view === 'map' && !isAnyModalOpen()) {
       e.preventDefault();
-      const prev = state.items[(currentIdx - 1 + state.items.length) % state.items.length];
-      selectItem(prev.id, 'keyboard');
+      setTabletFocused(!state.tabletFocused);
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'e' && state.view === 'map') {
+      if (!els.shelfModal.hidden) {
+        e.preventDefault();
+        closeAllModals();
+      } else if (!state.tabletFocused && !isAnyModalOpen() && state.nearbyInteraction) {
+        e.preventDefault();
+        triggerNearbyInteraction();
+      }
     }
   });
 
-  // Collapsible Demo / Usability Testing Controls outside the tablet frame
+  // Researcher test controls drawer
   els.controlsToggle.addEventListener('click', () => {
-    const isHidden = els.controlsPanel.hidden;
-    els.controlsPanel.hidden = !isHidden;
-    els.controlsToggle.setAttribute('aria-expanded', String(isHidden));
+    const willOpen = els.controlsPanel.hidden;
+    els.controlsPanel.hidden = !willOpen;
+    els.controlsToggle.setAttribute('aria-expanded', String(willOpen));
     renderDemoControls();
   });
 
@@ -559,50 +998,27 @@ function bindEvents() {
   });
 
   els.presetButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      loadPreset(btn.dataset.preset);
-    });
+    btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
   });
 
-  els.toggleAutoMove.addEventListener('change', (e) => {
-    state.autoMoveCart = e.target.checked;
+  els.toggleAutoTick.addEventListener('change', (e) => {
+    state.autoTickOnPick = e.target.checked;
   });
 
-  els.toggleHardware.addEventListener('change', (e) => {
-    state.showHardwareFrame = e.target.checked;
-    renderVisibleScreen();
+  els.toggleMapTeleport.addEventListener('change', (e) => {
+    state.allowMapTeleport = e.target.checked;
+    mapRenderer?.setTeleportEnabled(state.allowMapTeleport);
   });
 
-  els.btnResetDemo.addEventListener('click', () => {
-    loadPreset(state.preset);
-  });
-
-  els.btnExportJson.addEventListener('click', () => {
-    downloadFile(
-      `aisle-session-${telemetry.sessionId}.json`,
-      telemetry.toJSON(),
-      'application/json'
-    );
-  });
-
-  els.btnExportCsv.addEventListener('click', () => {
-    downloadFile(
-      `aisle-session-${telemetry.sessionId}.csv`,
-      telemetry.toCSV(),
-      'text/csv'
-    );
-  });
+  els.btnResetDemo.addEventListener('click', () => loadPreset(state.preset));
+  els.btnExportJson.addEventListener('click', exportJSON);
+  els.btnExportCsv.addEventListener('click', exportCSV);
 }
 
 function initFromQueryParams() {
   const params = new URLSearchParams(window.location.search);
   const preset = params.get('preset');
   const view = params.get('view');
-  const frame = params.get('frame');
-
-  if (frame === '0' || frame === 'false') {
-    state.showHardwareFrame = false;
-  }
 
   if (preset === 'midshop' || preset === 'large' || preset === 'fresh') {
     loadPreset(preset);
@@ -611,10 +1027,10 @@ function initFromQueryParams() {
   }
 
   if (view === 'map' || view === 'review' || view === 'scan') {
-    state.view = view;
-    renderAll();
+    setView(view);
   }
 }
 
+init3DEngine();
 bindEvents();
 initFromQueryParams();

@@ -9,8 +9,13 @@ export class SessionTelemetry {
     this.sessionId = `sess-${Date.now().toString(36)}`;
     this.startedAt = Date.now();
     this.preset = preset;
+    this.distanceM = 0;
     this.events = [];
     this.log('session_start', { preset });
+  }
+
+  setDistanceM(meters) {
+    this.distanceM = Math.round(meters * 10) / 10;
   }
 
   log(type, payload = {}) {
@@ -28,16 +33,24 @@ export class SessionTelemetry {
     const selects = this.events.filter((e) => e.type === 'item_selected').length;
     const packs = this.events.filter((e) => e.type === 'item_packed').length;
     const unpacks = this.events.filter((e) => e.type === 'item_unpacked').length;
-    const cartMoves = this.events.filter((e) => e.type === 'cart_moved').length;
+    const shelvesOpened = this.events.filter((e) => e.type === 'shelf_opened').length;
+    const basketAdds = this.events.filter((e) => e.type === 'basket_item_added').length;
+    const wrongPicks = this.events.filter(
+      (e) => e.type === 'basket_item_added' && e.onList === false
+    ).length;
+
     return {
       sessionId: this.sessionId,
       preset: this.preset,
       elapsedSec,
+      distanceM: this.distanceM,
       totalEvents: this.events.length,
       selects,
       packs,
       unpacks,
-      cartMoves,
+      shelvesOpened,
+      basketAdds,
+      wrongPicks,
     };
   }
 

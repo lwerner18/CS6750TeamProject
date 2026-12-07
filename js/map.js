@@ -1,4 +1,6 @@
 // Interactive SVG floorplan renderer for Greenway Market
+// Supports live 60fps cart pose + heading cone updates from the 3D walking simulation
+
 import {
   AISLES,
   CHECKOUT_POS,
@@ -33,9 +35,16 @@ export class StoreMapRenderer {
     this.routePathEl = null;
     this.pinsLayer = null;
     this.cartLayer = null;
+    this.cartGroupEl = null;
+    this.headingConeEl = null;
+    this.youLabelEl = null;
     this.checkoutTargetEl = null;
 
     this.cartPos = { x: 140, y: 238 };
+    this.cartYaw = 0;
+    this.allowMapTeleport = false;
+    this.currentRenderState = null;
+
     this.isDragging = false;
     this.dragMoved = false;
     this.animFrame = null;
@@ -69,15 +78,7 @@ export class StoreMapRenderer {
 
     // PRODUCE section
     svg.appendChild(
-      el(
-        'text',
-        {
-          x: 22,
-          y: 66,
-          class: 'map-section-label',
-        },
-        'PRODUCE'
-      )
+      el('text', { x: 22, y: 66, class: 'map-section-label' }, 'PRODUCE')
     );
 
     for (const zone of [ZONES.produceP1, ZONES.produceP2]) {
@@ -157,7 +158,7 @@ export class StoreMapRenderer {
       )
     );
 
-    // AISLES 01 - 06 with internal shelf bay lines
+    // AISLES 01 - 06
     for (const aisle of AISLES) {
       const cx = aisle.x + aisle.w / 2;
 
@@ -226,15 +227,7 @@ export class StoreMapRenderer {
 
     // ENTRANCE label
     svg.appendChild(
-      el(
-        'text',
-        {
-          x: 22,
-          y: 258,
-          class: 'map-section-label',
-        },
-        'ENTRANCE'
-      )
+      el('text', { x: 22, y: 258, class: 'map-section-label' }, 'ENTRANCE')
     );
 
     // CHECKOUTS lanes + label
@@ -253,15 +246,7 @@ export class StoreMapRenderer {
       );
     }
     checkoutGroup.appendChild(
-      el(
-        'text',
-        {
-          x: 396,
-          y: 257,
-          class: 'map-section-label',
-        },
-        'CHECKOUTS'
-      )
+      el('text', { x: 396, y: 257, class: 'map-section-label' }, 'CHECKOUTS')
     );
     checkoutGroup.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -272,7 +257,7 @@ export class StoreMapRenderer {
     svg.appendChild(checkoutGroup);
     this.checkoutTargetEl = checkoutGroup;
 
-    // Route path layer (below pins & cart marker)
+    // Route path layer
     const routeLayer = el('g', { class: 'map-route-layer' });
     this.routePathEl = el('path', {
       class: 'map-route-path',
@@ -292,8 +277,12 @@ export class StoreMapRenderer {
     svg.appendChild(this.pinsLayer);
     svg.appendChild(this.cartLayer);
 
-    // Click anywhere on floorplan walkways to move the simulated cart
+    // Build reusable persistent blue "You" cart marker with facing cone
+    this.buildCartMarker();
+
+    // Optional click-to-teleport on walkways (disabled in authentic walk mode unless toggled)
     svg.addEventListener('click', (e) => {
+      if (!this.allowMapTeleport) return;
       if (this.dragMoved) {
         this.dragMoved = false;
         return;
@@ -312,6 +301,74 @@ export class StoreMapRenderer {
     this.container.appendChild(svg);
   }
 
+  buildCartMarker() {
+    this.cartLayer.innerHTML = '';
+    const cartG = el('g', {
+      class: 'map-cart-marker',
+      transform: `translate(${this.cartPos.x}, ${this.cartPos.y})`,
+      'aria-label': 'Your cart position',
+    });
+
+    // Live facing cone pointing in the 3D camera direction (yaw = 0 points UP / -Y)
+    this.headingConeEl = el('path', {
+      d: 'M 0 0 L -15 -28 A 32 32 0 0 1 15 -28 Z',
+      fill: 'rgba(59, 104, 245, 0.22)',
+      class: 'cart-heading-cone',
+    });
+    cartG.appendChild(this.headingConeEl);
+
+    cartG.appendChild(
+      el('circle', {
+        cx: 0,
+        cy: 0,
+        r: 15,
+        fill: 'rgba(59, 104, 245, 0.16)',
+      })
+    );
+
+    cartG.appendChild(
+      el('circle', {
+        cx: 0,
+        cy: 0,
+        r: 10.5,
+        fill: '#3B68F5',
+        stroke: '#FFFFFF',
+        'stroke-width': 1.6,
+      })
+    );
+
+    cartG.appendChild(
+      el(
+        'text',
+        {
+          x: 0,
+          y: 3.8,
+          'text-anchor': 'middle',
+          fill: '#FFFFFF',
+          class: 'cart-marker-letter',
+        },
+        'A'
+      )
+    );
+
+    this.youLabelEl = el(
+      'text',
+      {
+        x: 16,
+        y: 3.5,
+        'text-anchor': 'start',
+        fill: '#3B68F5',
+        class: 'cart-you-label',
+      },
+      'You'
+    );
+    cartG.appendChild(this.youLabelEl);
+
+    this.attachDragHandlers(cartG);
+    this.cartGroupEl = cartG;
+    this.cartLayer.appendChild(cartG);
+  }
+
   clientToSvgPoint(clientX, clientY) {
     const rect = this.svg.getBoundingClientRect();
     const x = ((clientX - rect.left) / rect.width) * MAP_VIEWBOX.width;
@@ -319,15 +376,13 @@ export class StoreMapRenderer {
     return { x, y };
   }
 
-  render({ items, selectedId, packedIds, cartPos, routeToCheckout }) {
-    this.cartPos = { ...cartPos };
+  setTeleportEnabled(enabled) {
+    this.allowMapTeleport = Boolean(enabled);
+    this.svg?.classList.toggle('is-teleport-enabled', this.allowMapTeleport);
+  }
 
-    // Highlight checkouts subtly when routing to checkout
-    if (this.checkoutTargetEl) {
-      this.checkoutTargetEl.classList.toggle('is-active', Boolean(routeToCheckout));
-    }
-
-    // 1. Update dotted route path
+  updateRoutePath(renderState) {
+    const { items, selectedId, routeToCheckout } = renderState;
     const selectedItem = items.find((item) => item.id === selectedId);
     if (routeToCheckout) {
       const pts = findRoute(this.cartPos, CHECKOUT_POS, { x: CHECKOUT_POS.x, y: 247 });
@@ -341,8 +396,44 @@ export class StoreMapRenderer {
       this.routePathEl.setAttribute('d', '');
       this.routePathEl.style.opacity = '0';
     }
+  }
 
-    // 2. Render item pins (selected item rendered last so it stays on top)
+  // High-frequency 60fps update while walking the cart in 3D (avoids rebuilding pins)
+  updateCartPose(cartPos, cartYaw) {
+    this.cartPos = { ...cartPos };
+    this.cartYaw = cartYaw;
+
+    if (this.cartGroupEl) {
+      this.cartGroupEl.setAttribute(
+        'transform',
+        `translate(${this.cartPos.x.toFixed(1)}, ${this.cartPos.y.toFixed(1)})`
+      );
+    }
+    if (this.headingConeEl) {
+      const deg = (cartYaw * 180) / Math.PI;
+      this.headingConeEl.setAttribute('transform', `rotate(${deg.toFixed(1)})`);
+    }
+    if (this.youLabelEl) {
+      const labelOnLeft = this.cartPos.x > 575;
+      this.youLabelEl.setAttribute('x', labelOnLeft ? '-16' : '16');
+      this.youLabelEl.setAttribute('text-anchor', labelOnLeft ? 'end' : 'start');
+    }
+    if (this.currentRenderState) {
+      this.updateRoutePath(this.currentRenderState);
+    }
+  }
+
+  render(renderState) {
+    this.currentRenderState = renderState;
+    const { items, selectedId, packedIds, cartPos, cartYaw = 0, routeToCheckout } = renderState;
+
+    if (this.checkoutTargetEl) {
+      this.checkoutTargetEl.classList.toggle('is-active', Boolean(routeToCheckout));
+    }
+
+    this.updateCartPose(cartPos, cartYaw);
+
+    // Render item pins (selected item rendered last so it stays on top)
     this.pinsLayer.innerHTML = '';
     const indexed = items.map((item, idx) => ({ item, index: idx + 1 }));
     indexed.sort((a, b) => {
@@ -400,7 +491,6 @@ export class StoreMapRenderer {
         )
       );
 
-      // Mini checkmark badge matching Figma screenshot pins 1 & 2
       if (isPacked) {
         const badge = el('g', { transform: 'translate(9, -8.5)' });
         badge.appendChild(
@@ -444,73 +534,11 @@ export class StoreMapRenderer {
 
       this.pinsLayer.appendChild(g);
     }
-
-    // 3. Render blue "You" cart marker with drag support
-    this.cartLayer.innerHTML = '';
-    const cartG = el('g', {
-      class: 'map-cart-marker',
-      transform: `translate(${this.cartPos.x}, ${this.cartPos.y})`,
-      role: 'slider',
-      'aria-label': 'Your cart position (drag or click walkways to move)',
-    });
-
-    cartG.appendChild(
-      el('circle', {
-        cx: 0,
-        cy: 0,
-        r: 15.5,
-        fill: 'rgba(59, 104, 245, 0.16)',
-        class: 'cart-halo',
-      })
-    );
-
-    cartG.appendChild(
-      el('circle', {
-        cx: 0,
-        cy: 0,
-        r: 10.5,
-        fill: '#3B68F5',
-        stroke: '#FFFFFF',
-        'stroke-width': 1.6,
-      })
-    );
-
-    cartG.appendChild(
-      el(
-        'text',
-        {
-          x: 0,
-          y: 3.8,
-          'text-anchor': 'middle',
-          fill: '#FFFFFF',
-          class: 'cart-marker-letter',
-        },
-        'A'
-      )
-    );
-
-    // Keep "You" label inside bounds if cart moves near right wall
-    const labelOnLeft = this.cartPos.x > 575;
-    cartG.appendChild(
-      el(
-        'text',
-        {
-          x: labelOnLeft ? -16 : 16,
-          y: 3.5,
-          'text-anchor': labelOnLeft ? 'end' : 'start',
-          fill: '#3B68F5',
-          class: 'cart-you-label',
-        },
-        'You'
-      )
-    );
-
-    this.attachDragHandlers(cartG);
-    this.cartLayer.appendChild(cartG);
   }
 
   attachDragHandlers(cartG) {
     const onPointerDown = (e) => {
+      if (!this.allowMapTeleport) return;
       e.stopPropagation();
       this.cancelAnimation();
       this.isDragging = true;
@@ -550,7 +578,6 @@ export class StoreMapRenderer {
     cartG.addEventListener('pointerdown', onPointerDown);
   }
 
-  // Smoothly roll the cart along actual store walkways to a destination point
   animateCartAlongRoute(fromPos, toPos, onStep, onComplete) {
     this.cancelAnimation();
     const waypoints = findRoute(fromPos, toPos);
@@ -566,7 +593,6 @@ export class StoreMapRenderer {
 
     const step = (now) => {
       const rawT = Math.min(1, (now - startTime) / duration);
-      // Ease out cubic
       const t = 1 - Math.pow(1 - rawT, 3);
       const targetDist = t * totalLen;
 

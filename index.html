@@ -3,15 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>aisle · Smart Cart 024 — Greenway Market Interactive Prototype</title>
+  <title>aisle · Smart Cart 024 — Greenway Market Interactive Simulation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="page-viewport">
-    <div id="cart-stage" class="cart-stage">
+  <main id="sim-shell" class="sim-shell is-tablet-focused">
+    <!-- =====================================================
+         FIRST-PERSON 3D GREENWAY MARKET VIEWPORT
+         ===================================================== -->
+    <section class="store-3d-viewport" aria-label="First-person view of Greenway Market">
+      <canvas id="store-3d-canvas" class="store-3d-canvas"></canvas>
+
+      <!-- Top Store HUD (visible while shopping in the aisles) -->
+      <div class="store-hud-top">
+        <div class="hud-pill hud-controls-hint">
+          <span class="hud-keys">W A S D</span> or <span class="hud-keys">Arrows</span> to push cart
+          <span class="hud-sep">·</span>
+          Drag view to steer
+          <span class="hud-sep">·</span>
+          <span class="hud-keys">E</span> browse shelf
+        </div>
+
+        <div class="hud-right-group">
+          <button type="button" id="btn-open-basket" class="hud-pill hud-basket-btn">
+            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
+              <path d="M2.2 3.2h2l1.6 7.4a1 1 0 0 0 1 .8h6.7a1 1 0 0 0 1-.8l1-4.8H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="7.2" cy="14.2" r="1.15" fill="currentColor" />
+              <circle cx="13.2" cy="14.2" r="1.15" fill="currentColor" />
+            </svg>
+            <span>Cart basket</span>
+            <span id="hud-basket-count" class="hud-basket-badge">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Subtle feedback toast when grabbing items -->
+      <div id="shop-toast" class="shop-toast" hidden aria-live="polite"></div>
+
+      <!-- Bottom-left on-screen push/steer pad for mouse & touch testers -->
+      <div class="touch-steer-pad" aria-label="On-screen cart controls">
+        <button type="button" class="steer-btn steer-up" data-steer="up" aria-label="Push cart forward">↑</button>
+        <div class="steer-mid-row">
+          <button type="button" class="steer-btn" data-steer="left" aria-label="Turn cart left">←</button>
+          <button type="button" class="steer-btn" data-steer="down" aria-label="Pull cart backward">↓</button>
+          <button type="button" class="steer-btn" data-steer="right" aria-label="Turn cart right">→</button>
+        </div>
+      </div>
+
+      <!-- Contextual shelf / checkout proximity action prompt -->
+      <div id="nearby-prompt-wrap" class="nearby-prompt-wrap" hidden>
+        <button type="button" id="btn-nearby-action" class="nearby-action-btn">
+          <span id="nearby-action-icon" class="nearby-action-icon" aria-hidden="true">🛒</span>
+          <span class="nearby-action-copy">
+            <strong id="nearby-action-title">Browse Produce · P1</strong>
+            <span id="nearby-action-sub">Bay 01 – Bay 03 · Click shelf or press E</span>
+          </span>
+          <span class="nearby-key-cap">E</span>
+        </button>
+      </div>
+
+      <!-- Visual perspective wire basket edge right above the handlebar showing physical items -->
+      <div class="wire-basket-foreground" aria-hidden="true">
+        <div id="basket-visual-items" class="basket-visual-items"></div>
+        <div class="wire-basket-rim"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         MOUNTED "aisle" SMART CART 024 TABLET ON HANDLEBAR
+         ===================================================== -->
+    <section id="cart-stage" class="cart-stage" aria-label="aisle Smart Cart 024 tablet">
+      <!-- Handlebar docking toggle pill (shown in Map mode) -->
+      <button type="button" id="btn-toggle-focus" class="tablet-focus-toggle" hidden>
+        <span id="tablet-focus-label">⤢ Expand tablet</span>
+        <span class="focus-kbd">Tab</span>
+      </button>
+
       <!-- Physical Smart Cart Mounted Tablet Bezel -->
       <div class="tablet-bezel">
         <div class="tablet-camera-dot" aria-hidden="true"></div>
@@ -71,7 +141,6 @@
                       <span class="corner corner-bl" aria-hidden="true"></span>
                       <span class="corner corner-br" aria-hidden="true"></span>
 
-                      <!-- Paper Grocery List Preview -->
                       <div class="paper-card">
                         <div class="paper-title">This week's groceries</div>
                         <div class="paper-subtitle">A few good things for home.</div>
@@ -79,7 +148,6 @@
                         <ul id="paper-list-items" class="paper-list"></ul>
                       </div>
 
-                      <!-- Animated Lime Laser Beam -->
                       <div class="scan-laser" aria-hidden="true"></div>
                     </div>
                   </div>
@@ -113,7 +181,7 @@
                       <span class="howto-num">3</span>
                       <div>
                         <div class="howto-title">Find it on the map</div>
-                        <div class="howto-desc">See the aisle, bay and shelf.</div>
+                        <div class="howto-desc">Push your cart through the store &amp; grab each item.</div>
                       </div>
                     </li>
                   </ol>
@@ -129,7 +197,7 @@
                       </span>
                       <span aria-hidden="true">→</span>
                     </button>
-                    <div class="info-footnote">Interactive demo · no camera access needed</div>
+                    <div class="info-footnote">Interactive store simulation · no camera needed</div>
                   </div>
                 </aside>
               </div>
@@ -139,7 +207,7 @@
             <section id="view-review" class="screen-view view-review" hidden aria-label="Review matched grocery list">
               <div class="view-top-bar">
                 <p class="screen-prompt">
-                  Review your matched items. Add or remove anything before heading into the aisles.
+                  Review your matched items, then push your cart into Greenway Market.
                 </p>
                 <button type="button" id="btn-back-to-scan" class="secondary-white-btn">
                   ← Scan again
@@ -178,7 +246,7 @@
 
                   <div class="review-cta-wrap">
                     <button type="button" id="btn-open-map" class="primary-lime-btn">
-                      <span>Open store map</span>
+                      <span>Start shopping in store</span>
                       <span aria-hidden="true">→</span>
                     </button>
                   </div>
@@ -231,7 +299,7 @@
                     </div>
                   </div>
 
-                  <div id="store-map-canvas" class="store-map-canvas" title="Click walkways or drag the blue cart pin to simulate moving through the store"></div>
+                  <div id="store-map-canvas" class="store-map-canvas"></div>
 
                   <div id="item-detail-card" class="item-detail-card" aria-live="polite"></div>
                 </div>
@@ -280,83 +348,71 @@
         </div>
       </div>
 
-      <!-- Physical Shopping Cart Handlebar & Wire Basket Mount -->
-      <div class="cart-hardware-mount" aria-hidden="true">
-        <svg viewBox="0 0 1200 135" class="cart-handlebar-svg" preserveAspectRatio="xMidYMin meet">
-          <defs>
-            <linearGradient id="handleGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#2D4D3F" />
-              <stop offset="35%" stop-color="#1E382C" />
-              <stop offset="100%" stop-color="#14271F" />
-            </linearGradient>
-            <linearGradient id="gripGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#325546" />
-              <stop offset="40%" stop-color="#1F3B2F" />
-              <stop offset="100%" stop-color="#13251D" />
-            </linearGradient>
-            <linearGradient id="metalGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#9CA5A8" />
-              <stop offset="45%" stop-color="#D5DCE0" />
-              <stop offset="100%" stop-color="#8F989B" />
-            </linearGradient>
-          </defs>
-
-          <!-- Vertical wire basket bars -->
-          <g stroke="#B8C0C3" stroke-width="4" stroke-linecap="round">
-            <line x1="160" y1="108" x2="178" y2="135" />
-            <line x1="210" y1="108" x2="224" y2="135" />
-            <line x1="260" y1="108" x2="270" y2="135" />
-            <line x1="310" y1="108" x2="316" y2="135" />
-            <line x1="360" y1="108" x2="363" y2="135" />
-            <line x1="410" y1="108" x2="411" y2="135" />
-            <line x1="460" y1="108" x2="460" y2="135" />
-            <line x1="510" y1="108" x2="510" y2="135" />
-            <line x1="560" y1="108" x2="560" y2="135" />
-            <line x1="640" y1="108" x2="640" y2="135" />
-            <line x1="690" y1="108" x2="690" y2="135" />
-            <line x1="740" y1="108" x2="740" y2="135" />
-            <line x1="790" y1="108" x2="789" y2="135" />
-            <line x1="840" y1="108" x2="837" y2="135" />
-            <line x1="890" y1="108" x2="884" y2="135" />
-            <line x1="940" y1="108" x2="930" y2="135" />
-            <line x1="990" y1="108" x2="976" y2="135" />
-            <line x1="1040" y1="108" x2="1022" y2="135" />
-          </g>
-
-          <!-- Top metal basket rim -->
-          <path d="M 102 135 Q 112 108 148 108 L 1052 108 Q 1088 108 1098 135" fill="none" stroke="#9EA7AA" stroke-width="6.5" stroke-linecap="round" />
-          <path d="M 106 135 Q 115 110 148 110 L 1052 110 Q 1085 110 1094 135" fill="none" stroke="#D3DADF" stroke-width="2" stroke-linecap="round" />
-
-          <!-- Left & Right metallic handlebar stems -->
-          <path d="M 80 74 C 80 96, 86 112, 108 124 L 116 116 C 102 107, 100 94, 100 74 Z" fill="url(#metalGrad)" stroke="#7D8689" stroke-width="1.5" />
-          <path d="M 1120 74 C 1120 96, 1114 112, 1092 124 L 1084 116 C 1098 107, 1100 94, 1100 74 Z" fill="url(#metalGrad)" stroke="#7D8689" stroke-width="1.5" />
-
-          <!-- Center Tablet Mounting Stem (behind clamp) -->
-          <rect x="565" y="0" width="70" height="32" rx="4" fill="#8C9392" />
-          <rect x="565" y="0" width="70" height="9" fill="#5D6463" opacity="0.55" />
-
-          <!-- Main Dark Forest Green Handlebar -->
-          <rect x="44" y="36" width="1112" height="36" rx="18" fill="url(#handleGrad)" />
-          <line x1="168" y1="42" x2="1032" y2="42" stroke="#3F6554" stroke-width="2" stroke-linecap="round" opacity="0.65" />
-
-          <!-- Left & Right Ergonomic Hand Grips -->
-          <rect x="18" y="30" width="154" height="48" rx="22" fill="url(#gripGrad)" stroke="#162920" stroke-width="1.5" />
-          <line x1="36" y1="37" x2="152" y2="37" stroke="#426958" stroke-width="2" stroke-linecap="round" opacity="0.55" />
-
-          <rect x="1028" y="30" width="154" height="48" rx="22" fill="url(#gripGrad)" stroke="#162920" stroke-width="1.5" />
-          <line x1="1048" y1="37" x2="1164" y2="37" stroke="#426958" stroke-width="2" stroke-linecap="round" opacity="0.55" />
-
-          <!-- Center Mounting Clamp Over Handlebar -->
-          <rect x="565" y="28" width="70" height="50" rx="10" fill="#565D5C" stroke="#3D4342" stroke-width="1.5" />
-          <rect x="567" y="30" width="66" height="14" rx="6" fill="#777F7E" opacity="0.45" />
-          <circle cx="585" cy="54" r="3.2" fill="#2F3534" />
-          <circle cx="615" cy="54" r="3.2" fill="#2F3534" />
-        </svg>
+      <!-- Dark Forest Green Cart Handlebar -->
+      <div class="cart-handlebar-bar" aria-hidden="true">
+        <div class="handlebar-grip grip-left"></div>
+        <div class="handlebar-clamp">
+          <span></span><span></span>
+        </div>
+        <div class="handlebar-grip grip-right"></div>
       </div>
-    </div>
+    </section>
   </main>
 
-  <!-- Unobtrusive Usability Testing & Demo Controls (outside the smart cart UI) -->
+  <!-- =====================================================
+       SHELF CLOSE-UP MODAL (PICK REAL PRODUCTS OFF TIERS)
+       ===================================================== -->
+  <div id="shelf-modal" class="sim-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="shelf-modal-title">
+    <div class="sim-modal shelf-modal-card">
+      <div class="sim-modal-header">
+        <div>
+          <span id="shelf-modal-badge" class="modal-tag">PRODUCE · P1</span>
+          <h2 id="shelf-modal-title" class="modal-title">Produce · P1</h2>
+          <p id="shelf-modal-sub" class="modal-subtitle">Tap any item to put it in your physical cart basket.</p>
+        </div>
+        <button type="button" id="btn-close-shelf" class="modal-close-btn">Done browsing (Esc)</button>
+      </div>
+      <div id="shelf-tiers-body" class="shelf-tiers-body"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================
+       PHYSICAL CART BASKET MODAL
+       ===================================================== -->
+  <div id="basket-modal" class="sim-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="basket-modal-title">
+    <div class="sim-modal basket-modal-card">
+      <div class="sim-modal-header">
+        <div>
+          <span class="modal-tag">CART 024 · WIRE BASKET</span>
+          <h2 id="basket-modal-title" class="modal-title">Items in your physical basket</h2>
+          <p class="modal-subtitle">Put unwanted items back on the shelf, or head to Checkouts when ready.</p>
+        </div>
+        <button type="button" id="btn-close-basket" class="modal-close-btn">Close (Esc)</button>
+      </div>
+      <div id="basket-modal-body" class="basket-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================
+       CHECKOUT RECEIPT & USABILITY TRIP SUMMARY MODAL
+       ===================================================== -->
+  <div id="checkout-modal" class="sim-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title">
+    <div class="sim-modal checkout-modal-card">
+      <div class="sim-modal-header">
+        <div>
+          <span class="modal-tag">GREENWAY MARKET · LANE 01</span>
+          <h2 id="checkout-modal-title" class="modal-title">Checkout Receipt &amp; Trip Summary</h2>
+          <p class="modal-subtitle">Here's how your shopping trip went using aisle Smart Cart 024.</p>
+        </div>
+        <button type="button" id="btn-close-checkout" class="modal-close-btn">Keep shopping</button>
+      </div>
+      <div id="checkout-modal-body" class="checkout-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================
+       UNOBTRUSIVE RESEARCHER / TEST CONTROLS
+       ===================================================== -->
   <div class="demo-controls-anchor">
     <button
       type="button"
@@ -376,7 +432,7 @@
 
     <div id="demo-controls-panel" class="demo-controls-panel" hidden>
       <div class="controls-header">
-        <strong>Simulation &amp; Usability Tools</strong>
+        <strong>Usability Study Controls</strong>
         <button type="button" id="demo-controls-close" class="controls-close-btn" aria-label="Close test controls">×</button>
       </div>
 
@@ -384,36 +440,29 @@
         <div class="controls-label">Scenario presets</div>
         <div class="preset-btn-group">
           <button type="button" class="preset-btn is-active" data-preset="fresh">Start at scan</button>
-          <button type="button" class="preset-btn" data-preset="midshop">Mid-shop (2/6)</button>
+          <button type="button" class="preset-btn" data-preset="midshop">In store (2/6)</button>
           <button type="button" class="preset-btn" data-preset="large">10-item trip</button>
         </div>
       </div>
 
       <div class="controls-section">
         <label class="controls-toggle-row">
-          <input type="checkbox" id="toggle-auto-move" checked />
-          <span>Roll cart to aisle when item is ticked</span>
+          <input type="checkbox" id="toggle-auto-tick" />
+          <span>Auto-tick tablet when item picked from shelf</span>
         </label>
         <label class="controls-toggle-row">
-          <input type="checkbox" id="toggle-hardware" checked />
-          <span>Show smart cart bezel &amp; handlebar</span>
+          <input type="checkbox" id="toggle-map-teleport" />
+          <span>Allow clicking store map to teleport cart</span>
         </label>
-      </div>
-
-      <div class="controls-section">
-        <div class="controls-label">Tip for testers</div>
-        <p class="controls-tip">
-          On the store map, click any walkway or drag the blue <strong>A</strong> marker to simulate walking through Greenway Market.
-        </p>
       </div>
 
       <div class="controls-section controls-telemetry">
-        <div class="controls-label">Session log (local only)</div>
+        <div class="controls-label">Live session metrics (local only)</div>
         <div id="telemetry-summary" class="telemetry-summary">0 events</div>
         <div class="controls-actions">
-          <button type="button" id="btn-reset-demo" class="ctrl-btn">Reset</button>
-          <button type="button" id="btn-export-json" class="ctrl-btn">Export JSON</button>
-          <button type="button" id="btn-export-csv" class="ctrl-btn">Export CSV</button>
+          <button type="button" id="btn-reset-demo" class="ctrl-btn">Reset trip</button>
+          <button type="button" id="btn-export-json" class="ctrl-btn">JSON</button>
+          <button type="button" id="btn-export-csv" class="ctrl-btn">CSV</button>
         </div>
       </div>
     </div>
