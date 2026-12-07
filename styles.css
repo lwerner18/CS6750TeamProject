@@ -224,11 +224,11 @@ input {
   border-color: var(--lime-accent);
 }
 
-/* Proximity shelf/checkout button hovers right above the front wire basket rail */
+/* Proximity shelf/checkout button hovers cleanly just above the handlebar cart map */
 .nearby-prompt-wrap {
   position: absolute;
   left: 50%;
-  bottom: min(392px, 46vh);
+  bottom: min(276px, 34vh);
   transform: translateX(-50%);
   z-index: 24;
   transition: opacity 180ms ease;
@@ -314,8 +314,8 @@ input {
   left: 50%;
   bottom: 0;
   transform: translateX(-50%) translate3d(var(--cart-sway-x, 0px), var(--cart-bob-y, 0px), 0);
-  width: min(1140px, 98vw);
-  height: min(390px, 46vh);
+  width: min(1100px, 96vw);
+  height: min(206px, 24.5vh);
   pointer-events: none;
   z-index: 10;
   display: flex;
@@ -329,29 +329,52 @@ input {
 .wire-cart-svg {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 6px;
   transform: translateX(-50%);
   width: 100%;
   height: 100%;
   pointer-events: none;
-  filter: drop-shadow(0 6px 14px rgba(15, 25, 19, 0.22));
+  filter: drop-shadow(0 5px 12px rgba(15, 25, 19, 0.18));
 }
 
-/* Open front basket bed directly ABOVE the compact handlebar tablet where items visibly sit! */
+/* Groceries sit visibly inside the open left & right wire basket pockets flanking the tablet */
 .basket-visual-items {
   position: absolute;
   left: 50%;
-  bottom: min(262px, 30.5vh);
+  bottom: 34px;
   transform: translateX(-50%);
-  width: min(490px, 46vw);
-  min-height: 86px;
+  width: min(980px, 88vw);
   display: flex;
   align-items: flex-end;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap-reverse;
+  justify-content: space-between;
   z-index: 12;
   pointer-events: none;
+}
+
+.basket-wing {
+  width: min(176px, 16vw);
+  min-height: 48px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex-wrap: wrap-reverse;
+  pointer-events: none;
+}
+
+.basket-wing-left {
+  justify-content: flex-end;
+  padding-right: 12px;
+}
+
+.basket-wing-right {
+  justify-content: flex-start;
+  padding-left: 12px;
+}
+
+@media (max-width: 980px) {
+  .basket-visual-items {
+    display: none;
+  }
 }
 
 .basket-physical-item {
@@ -365,14 +388,15 @@ input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  transform: scale(1.14);
-  filter: drop-shadow(0 6px 8px rgba(15, 26, 20, 0.34));
+  transform: scale(0.84);
+  margin: 0 -6px;
+  filter: drop-shadow(0 5px 7px rgba(15, 26, 20, 0.3));
   transition: transform 140ms ease;
   animation: dropIntoCart 340ms cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .basket-physical-item:hover {
-  transform: translateY(-6px) scale(1.22);
+  transform: translateY(-5px) scale(0.96);
   z-index: 5;
 }
 
@@ -422,13 +446,13 @@ input {
   }
 }
 
-/* Dark Forest-Green Cart Handlebar anchored right across bottom of first-person cart */
+/* Dark Forest-Green Cart Handlebar anchored sleekly across the bottom edge */
 .cart-handlebar-bar {
   position: relative;
   z-index: 14;
   width: 96%;
-  height: 28px;
-  margin-bottom: 6px;
+  height: 22px;
+  margin-bottom: 4px;
   border-radius: 999px;
   background: linear-gradient(180deg, #2d4d3f 0%, #1d362a 48%, #13251d 100%);
   box-shadow:
@@ -440,8 +464,8 @@ input {
 }
 
 .handlebar-grip {
-  width: 146px;
-  height: 35px;
+  width: 136px;
+  height: 27px;
   border-radius: 999px;
   background: linear-gradient(180deg, #345849 0%, #1e3a2e 45%, #12231b 100%);
   border: 1px solid #15281f;
@@ -449,20 +473,20 @@ input {
 }
 
 .handlebar-clamp {
-  width: 66px;
-  height: 36px;
-  border-radius: 8px;
+  width: 60px;
+  height: 28px;
+  border-radius: 7px;
   background: linear-gradient(180deg, #747c7b 0%, #525958 55%, #404645 100%);
   border: 1px solid #353b3a;
   display: flex;
   align-items: center;
   justify-content: space-evenly;
-  margin-top: -6px;
+  margin-top: -4px;
 }
 
 .handlebar-clamp span {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #2b3130;
 }
@@ -471,13 +495,13 @@ input {
    INTEGRATED HANDLEBAR TABLET (COMPACT ON HANDLEBAR vs FOCUSED)
    ========================================================= */
 
-/* Default driving mode: small, compact smart-cart screen bolted right onto the center of the handlebar! */
+/* Default driving mode: crisp hero smart-cart map mounted cleanly on the low handlebar */
 .cart-stage {
   position: absolute;
   left: 50%;
-  bottom: 24px;
+  bottom: 8px;
   transform: translateX(-50%) translate3d(var(--cart-sway-x, 0px), var(--cart-bob-y, 0px), 0);
-  width: min(544px, 54vw);
+  width: min(632px, 59vw);
   z-index: 18;
   display: flex;
   flex-direction: column;
@@ -487,8 +511,8 @@ input {
 }
 
 .tablet-mount-neck {
-  width: 54px;
-  height: 12px;
+  width: 52px;
+  height: 6px;
   background: linear-gradient(180deg, #4b5251 0%, #7d8584 100%);
   border-radius: 0 0 4px 4px;
   margin-top: -1px;
@@ -599,9 +623,9 @@ input {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
-/* Compact screen size right on the handlebar while pushing cart */
+/* Crisp hero cart-map screen right on the low-profile handlebar while pushing cart */
 .sim-shell:not(.is-tablet-focused) .tablet-screen {
-  height: 210px;
+  height: 222px;
 }
 
 /* Full comfortable size when focused (Scan / Review / Zoomed) */
@@ -850,21 +874,21 @@ input {
 }
 
 .sim-shell:not(.is-tablet-focused) .map-grid {
-  grid-template-columns: 162px 1fr;
+  grid-template-columns: 184px 1fr;
   gap: 7px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-list-card {
-  padding: 5px 6px;
+  padding: 6px 7px;
   border-radius: 9px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-card-header {
-  padding: 0 3px 3px;
+  padding: 0 3px 4px;
 }
 
 .sim-shell:not(.is-tablet-focused) .card-title {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .sim-shell:not(.is-tablet-focused) .card-subtitle {
@@ -872,24 +896,25 @@ input {
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-list-items {
-  gap: 1.5px;
+  gap: 2px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-row {
-  padding: 2.5px 4px;
-  gap: 5px;
+  padding: 3px 5px;
+  gap: 6px;
   border-radius: 6px;
 }
 
 .sim-shell:not(.is-tablet-focused) .item-index-badge {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 4px;
-  font-size: 8.5px;
+  font-size: 8.8px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-row-name {
-  font-size: 9.5px;
+  font-size: 10px;
+  line-height: 1.25;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-row-meta {
@@ -897,20 +922,20 @@ input {
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-check-btn {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 4px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-list-footer {
-  font-size: 8.5px;
+  font-size: 9px;
   margin-top: 3px;
-  padding: 3px 3px 0;
+  padding: 4px 3px 0;
 }
 
 .sim-shell:not(.is-tablet-focused) .map-panel-card {
-  padding: 4px 6px;
-  gap: 4px;
+  padding: 5px 7px;
+  gap: 5px;
   border-radius: 9px;
 }
 

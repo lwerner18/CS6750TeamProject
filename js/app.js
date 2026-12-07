@@ -37,8 +37,6 @@ const state = {
 const els = {
   simShell: document.getElementById('sim-shell'),
   canvas3d: document.getElementById('store-3d-canvas'),
-  btnOpenBasket: document.getElementById('btn-open-basket'),
-  hudBasketCount: document.getElementById('hud-basket-count'),
   basketVisualItems: document.getElementById('basket-visual-items'),
   shopToast: document.getElementById('shop-toast'),
   steerButtons: document.querySelectorAll('[data-steer]'),
@@ -558,18 +556,19 @@ function addNearbyItemToCart(item) {
 }
 
 function renderBasketHUD() {
-  els.hudBasketCount.textContent = String(state.basket.length);
   els.basketVisualItems.innerHTML = '';
 
   if (state.basket.length === 0) {
-    const hint = document.createElement('div');
-    hint.className = 'basket-empty-hint';
-    hint.textContent = 'Follow the map on your handlebar screen · press E at each item';
-    els.basketVisualItems.appendChild(hint);
     return;
   }
 
-  for (const item of state.basket.slice(0, 10)) {
+  const leftWing = document.createElement('div');
+  leftWing.className = 'basket-wing basket-wing-left';
+
+  const rightWing = document.createElement('div');
+  rightWing.className = 'basket-wing basket-wing-right';
+
+  state.basket.slice(0, 8).forEach((item, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'basket-physical-item';
@@ -582,8 +581,15 @@ function renderBasketHUD() {
       e.stopPropagation();
       openBasketModal();
     });
-    els.basketVisualItems.appendChild(btn);
-  }
+    if (idx % 2 === 0) {
+      leftWing.appendChild(btn);
+    } else {
+      rightWing.appendChild(btn);
+    }
+  });
+
+  els.basketVisualItems.appendChild(leftWing);
+  els.basketVisualItems.appendChild(rightWing);
 }
 
 function openBasketModal() {
@@ -844,7 +850,6 @@ function bindEvents() {
 
   els.btnToggleFocus.addEventListener('click', () => setTabletFocused(!state.tabletFocused));
   els.btnNearbyAction.addEventListener('click', () => triggerNearbyInteraction());
-  els.btnOpenBasket.addEventListener('click', openBasketModal);
 
   els.btnCloseBasket.addEventListener('click', closeAllModals);
   els.btnCloseCheckout.addEventListener('click', closeAllModals);
