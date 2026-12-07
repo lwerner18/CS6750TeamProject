@@ -1,0 +1,610 @@
+// Interactive SVG floorplan renderer for Greenway Market
+import {
+  AISLES,
+  CHECKOUT_POS,
+  MAP_VIEWBOX,
+  ZONES,
+} from './data.js';
+import {
+  findRoute,
+  pathLengthPx,
+  pointsToRoundedSvgPath,
+  snapToWalkway,
+} from './router.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function el(tag, attrs = {}, text = null) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    node.setAttribute(k, String(v));
+  }
+  if (text !== null) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+export class StoreMapRenderer {
+  constructor(container, callbacks = {}) {
+    this.container = container;
+    this.callbacks = callbacks;
+    this.svg = null;
+    this.routePathEl = null;
+    this.pinsLayer = null;
+    this.cartLayer = null;
+    this.checkoutTargetEl = null;
+
+    this.cartPos = { x: 140, y: 238 };
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.animFrame = null;
+
+    this.buildStaticMap();
+  }
+
+  buildStaticMap() {
+    this.container.innerHTML = '';
+
+    const svg = el('svg', {
+      viewBox: `0 0 ${MAP_VIEWBOX.width} ${MAP_VIEWBOX.height}`,
+      class: 'store-map-svg',
+      role: 'img',
+      'aria-label': 'Greenway Market ground floor interactive store map',
+    });
+
+    // Subtle floor background
+    svg.appendChild(
+      el('rect', {
+        x: 0.5,
+        y: 0.5,
+        width: MAP_VIEWBOX.width - 1,
+        height: MAP_VIEWBOX.height - 1,
+        rx: 13,
+        fill: '#F9F9F5',
+        stroke: '#EAECE5',
+        'stroke-width': 1,
+      })
+    );
+
+    // PRODUCE section
+    svg.appendChild(
+      el(
+        'text',
+        {
+          x: 22,
+          y: 66,
+          class: 'map-section-label',
+        },
+        'PRODUCE'
+      )
+    );
+
+    for (const zone of [ZONES.produceP1, ZONES.produceP2]) {
+      const g = el('g', { class: 'map-zone-produce' });
+      g.appendChild(
+        el('rect', {
+          x: zone.x,
+          y: zone.y,
+          width: zone.w,
+          height: zone.h,
+          rx: 10,
+          fill: '#DCE3CC',
+        })
+      );
+      g.appendChild(
+        el(
+          'text',
+          {
+            x: zone.x + zone.w / 2,
+            y: zone.y + zone.h / 2 + 4,
+            'text-anchor': 'middle',
+            class: 'map-zone-code',
+          },
+          zone.label
+        )
+      );
+      svg.appendChild(g);
+    }
+
+    // BAKERY · B1
+    const bakery = ZONES.bakery;
+    svg.appendChild(
+      el('rect', {
+        x: bakery.x,
+        y: bakery.y,
+        width: bakery.w,
+        height: bakery.h,
+        rx: 10,
+        fill: '#E5DCD0',
+      })
+    );
+    svg.appendChild(
+      el(
+        'text',
+        {
+          x: bakery.x + bakery.w / 2,
+          y: bakery.y + bakery.h / 2 + 3.5,
+          'text-anchor': 'middle',
+          class: 'map-dept-label bakery-label',
+        },
+        bakery.label
+      )
+    );
+
+    // DAIRY · D1
+    const dairy = ZONES.dairy;
+    svg.appendChild(
+      el('rect', {
+        x: dairy.x,
+        y: dairy.y,
+        width: dairy.w,
+        height: dairy.h,
+        rx: 10,
+        fill: '#DBE4E8',
+      })
+    );
+    svg.appendChild(
+      el(
+        'text',
+        {
+          x: dairy.x + dairy.w / 2,
+          y: dairy.y + dairy.h / 2 + 3.5,
+          'text-anchor': 'middle',
+          class: 'map-dept-label dairy-label',
+        },
+        dairy.label
+      )
+    );
+
+    // AISLES 01 - 06 with internal shelf bay lines
+    for (const aisle of AISLES) {
+      const cx = aisle.x + aisle.w / 2;
+
+      svg.appendChild(
+        el(
+          'text',
+          {
+            x: cx,
+            y: aisle.y - 10,
+            'text-anchor': 'middle',
+            class: 'map-aisle-num',
+          },
+          aisle.id
+        )
+      );
+
+      svg.appendChild(
+        el('rect', {
+          x: aisle.x,
+          y: aisle.y,
+          width: aisle.w,
+          height: aisle.h,
+          rx: 6,
+          fill: '#E3E4DC',
+        })
+      );
+
+      // Subtle internal bay dividers matching Figma shelf grid
+      svg.appendChild(
+        el('line', {
+          x1: cx,
+          y1: aisle.y + 8,
+          x2: cx,
+          y2: aisle.y + aisle.h - 8,
+          stroke: '#F6F6F2',
+          'stroke-width': 1.1,
+        })
+      );
+      for (const ratio of [0.27, 0.52, 0.77]) {
+        const ly = aisle.y + aisle.h * ratio;
+        svg.appendChild(
+          el('line', {
+            x1: aisle.x + 5,
+            y1: ly,
+            x2: aisle.x + aisle.w - 5,
+            y2: ly,
+            stroke: '#F6F6F2',
+            'stroke-width': 1.1,
+          })
+        );
+      }
+
+      svg.appendChild(
+        el(
+          'text',
+          {
+            x: cx,
+            y: aisle.y + aisle.h + 17,
+            'text-anchor': 'middle',
+            class: 'map-aisle-name',
+          },
+          aisle.label
+        )
+      );
+    }
+
+    // ENTRANCE label
+    svg.appendChild(
+      el(
+        'text',
+        {
+          x: 22,
+          y: 258,
+          class: 'map-section-label',
+        },
+        'ENTRANCE'
+      )
+    );
+
+    // CHECKOUTS lanes + label
+    const checkoutGroup = el('g', { class: 'map-checkouts', 'data-role': 'checkouts' });
+    for (const lane of ZONES.checkouts) {
+      checkoutGroup.appendChild(
+        el('rect', {
+          x: lane.x,
+          y: lane.y,
+          width: lane.w,
+          height: lane.h,
+          rx: 5.5,
+          fill: '#D9DDD4',
+          class: 'checkout-lane-pill',
+        })
+      );
+    }
+    checkoutGroup.appendChild(
+      el(
+        'text',
+        {
+          x: 396,
+          y: 257,
+          class: 'map-section-label',
+        },
+        'CHECKOUTS'
+      )
+    );
+    checkoutGroup.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.callbacks.onCheckoutClick) {
+        this.callbacks.onCheckoutClick();
+      }
+    });
+    svg.appendChild(checkoutGroup);
+    this.checkoutTargetEl = checkoutGroup;
+
+    // Route path layer (below pins & cart marker)
+    const routeLayer = el('g', { class: 'map-route-layer' });
+    this.routePathEl = el('path', {
+      class: 'map-route-path',
+      fill: 'none',
+      stroke: '#8FA94F',
+      'stroke-width': 2.5,
+      'stroke-dasharray': '4.5 5',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    });
+    routeLayer.appendChild(this.routePathEl);
+    svg.appendChild(routeLayer);
+
+    // Dynamic layers
+    this.pinsLayer = el('g', { class: 'map-pins-layer' });
+    this.cartLayer = el('g', { class: 'map-cart-layer' });
+    svg.appendChild(this.pinsLayer);
+    svg.appendChild(this.cartLayer);
+
+    // Click anywhere on floorplan walkways to move the simulated cart
+    svg.addEventListener('click', (e) => {
+      if (this.dragMoved) {
+        this.dragMoved = false;
+        return;
+      }
+      if (e.target.closest('.map-pin-group') || e.target.closest('.map-cart-marker')) {
+        return;
+      }
+      const pt = this.clientToSvgPoint(e.clientX, e.clientY);
+      const snapped = snapToWalkway(pt);
+      if (this.callbacks.onWalkwayClick) {
+        this.callbacks.onWalkwayClick(snapped);
+      }
+    });
+
+    this.svg = svg;
+    this.container.appendChild(svg);
+  }
+
+  clientToSvgPoint(clientX, clientY) {
+    const rect = this.svg.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * MAP_VIEWBOX.width;
+    const y = ((clientY - rect.top) / rect.height) * MAP_VIEWBOX.height;
+    return { x, y };
+  }
+
+  render({ items, selectedId, packedIds, cartPos, routeToCheckout }) {
+    this.cartPos = { ...cartPos };
+
+    // Highlight checkouts subtly when routing to checkout
+    if (this.checkoutTargetEl) {
+      this.checkoutTargetEl.classList.toggle('is-active', Boolean(routeToCheckout));
+    }
+
+    // 1. Update dotted route path
+    const selectedItem = items.find((item) => item.id === selectedId);
+    if (routeToCheckout) {
+      const pts = findRoute(this.cartPos, CHECKOUT_POS, { x: CHECKOUT_POS.x, y: 247 });
+      this.routePathEl.setAttribute('d', pointsToRoundedSvgPath(pts, 9));
+      this.routePathEl.style.opacity = '1';
+    } else if (selectedItem) {
+      const pts = findRoute(this.cartPos, selectedItem.accessPoint, selectedItem.pin);
+      this.routePathEl.setAttribute('d', pointsToRoundedSvgPath(pts, 9));
+      this.routePathEl.style.opacity = '1';
+    } else {
+      this.routePathEl.setAttribute('d', '');
+      this.routePathEl.style.opacity = '0';
+    }
+
+    // 2. Render item pins (selected item rendered last so it stays on top)
+    this.pinsLayer.innerHTML = '';
+    const indexed = items.map((item, idx) => ({ item, index: idx + 1 }));
+    indexed.sort((a, b) => {
+      if (a.item.id === selectedId) return 1;
+      if (b.item.id === selectedId) return -1;
+      return a.index - b.index;
+    });
+
+    for (const { item, index } of indexed) {
+      const isSelected = !routeToCheckout && item.id === selectedId;
+      const isPacked = packedIds.has(item.id);
+
+      const g = el('g', {
+        class: `map-pin-group${isSelected ? ' is-selected' : ''}${isPacked ? ' is-packed' : ''}`,
+        transform: `translate(${item.pin.x}, ${item.pin.y})`,
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${index}. ${item.name}, ${item.shortLocation}${isPacked ? ', in cart' : ''}`,
+      });
+
+      if (isSelected) {
+        g.appendChild(
+          el('circle', {
+            cx: 0,
+            cy: 0,
+            r: 15.5,
+            fill: 'rgba(29, 54, 42, 0.11)',
+          })
+        );
+      }
+
+      g.appendChild(
+        el('circle', {
+          cx: 0,
+          cy: 0,
+          r: 11,
+          fill: isSelected ? '#1D362A' : '#D4EF7A',
+          stroke: isSelected ? '#1D362A' : '#C3E164',
+          'stroke-width': 1,
+          class: 'map-pin-circle',
+        })
+      );
+
+      g.appendChild(
+        el(
+          'text',
+          {
+            x: 0,
+            y: 3.8,
+            'text-anchor': 'middle',
+            fill: isSelected ? '#FFFFFF' : '#1D362A',
+            class: 'map-pin-num',
+          },
+          String(index)
+        )
+      );
+
+      // Mini checkmark badge matching Figma screenshot pins 1 & 2
+      if (isPacked) {
+        const badge = el('g', { transform: 'translate(9, -8.5)' });
+        badge.appendChild(
+          el('circle', {
+            cx: 0,
+            cy: 0,
+            r: 5.5,
+            fill: '#1D362A',
+            stroke: '#F9F9F5',
+            'stroke-width': 1.4,
+          })
+        );
+        badge.appendChild(
+          el('path', {
+            d: 'M -2.4 0.1 L -0.7 1.8 L 2.5 -1.6',
+            fill: 'none',
+            stroke: '#FFFFFF',
+            'stroke-width': 1.45,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          })
+        );
+        g.appendChild(badge);
+      }
+
+      g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.callbacks.onPinSelect) {
+          this.callbacks.onPinSelect(item.id);
+        }
+      });
+
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (this.callbacks.onPinSelect) {
+            this.callbacks.onPinSelect(item.id);
+          }
+        }
+      });
+
+      this.pinsLayer.appendChild(g);
+    }
+
+    // 3. Render blue "You" cart marker with drag support
+    this.cartLayer.innerHTML = '';
+    const cartG = el('g', {
+      class: 'map-cart-marker',
+      transform: `translate(${this.cartPos.x}, ${this.cartPos.y})`,
+      role: 'slider',
+      'aria-label': 'Your cart position (drag or click walkways to move)',
+    });
+
+    cartG.appendChild(
+      el('circle', {
+        cx: 0,
+        cy: 0,
+        r: 15.5,
+        fill: 'rgba(59, 104, 245, 0.16)',
+        class: 'cart-halo',
+      })
+    );
+
+    cartG.appendChild(
+      el('circle', {
+        cx: 0,
+        cy: 0,
+        r: 10.5,
+        fill: '#3B68F5',
+        stroke: '#FFFFFF',
+        'stroke-width': 1.6,
+      })
+    );
+
+    cartG.appendChild(
+      el(
+        'text',
+        {
+          x: 0,
+          y: 3.8,
+          'text-anchor': 'middle',
+          fill: '#FFFFFF',
+          class: 'cart-marker-letter',
+        },
+        'A'
+      )
+    );
+
+    // Keep "You" label inside bounds if cart moves near right wall
+    const labelOnLeft = this.cartPos.x > 575;
+    cartG.appendChild(
+      el(
+        'text',
+        {
+          x: labelOnLeft ? -16 : 16,
+          y: 3.5,
+          'text-anchor': labelOnLeft ? 'end' : 'start',
+          fill: '#3B68F5',
+          class: 'cart-you-label',
+        },
+        'You'
+      )
+    );
+
+    this.attachDragHandlers(cartG);
+    this.cartLayer.appendChild(cartG);
+  }
+
+  attachDragHandlers(cartG) {
+    const onPointerDown = (e) => {
+      e.stopPropagation();
+      this.cancelAnimation();
+      this.isDragging = true;
+      this.dragMoved = false;
+      cartG.setPointerCapture?.(e.pointerId);
+      this.svg.classList.add('is-dragging-cart');
+
+      const onPointerMove = (moveEvent) => {
+        if (!this.isDragging) return;
+        this.dragMoved = true;
+        const pt = this.clientToSvgPoint(moveEvent.clientX, moveEvent.clientY);
+        const snapped = snapToWalkway(pt);
+        if (this.callbacks.onCartDrag) {
+          this.callbacks.onCartDrag(snapped, false);
+        }
+      };
+
+      const onPointerUp = (upEvent) => {
+        if (!this.isDragging) return;
+        this.isDragging = false;
+        this.svg.classList.remove('is-dragging-cart');
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        if (this.dragMoved) {
+          const pt = this.clientToSvgPoint(upEvent.clientX, upEvent.clientY);
+          const snapped = snapToWalkway(pt);
+          if (this.callbacks.onCartDrag) {
+            this.callbacks.onCartDrag(snapped, true);
+          }
+        }
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    };
+
+    cartG.addEventListener('pointerdown', onPointerDown);
+  }
+
+  // Smoothly roll the cart along actual store walkways to a destination point
+  animateCartAlongRoute(fromPos, toPos, onStep, onComplete) {
+    this.cancelAnimation();
+    const waypoints = findRoute(fromPos, toPos);
+    const totalLen = pathLengthPx(waypoints);
+    if (totalLen < 2) {
+      onStep(toPos);
+      if (onComplete) onComplete(toPos);
+      return;
+    }
+
+    const duration = Math.min(900, Math.max(280, totalLen * 2.2));
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const rawT = Math.min(1, (now - startTime) / duration);
+      // Ease out cubic
+      const t = 1 - Math.pow(1 - rawT, 3);
+      const targetDist = t * totalLen;
+
+      let acc = 0;
+      let pos = waypoints[waypoints.length - 1];
+      for (let i = 1; i < waypoints.length; i++) {
+        const segLen = Math.hypot(
+          waypoints[i].x - waypoints[i - 1].x,
+          waypoints[i].y - waypoints[i - 1].y
+        );
+        if (acc + segLen >= targetDist && segLen > 0) {
+          const localT = (targetDist - acc) / segLen;
+          pos = {
+            x: waypoints[i - 1].x + (waypoints[i].x - waypoints[i - 1].x) * localT,
+            y: waypoints[i - 1].y + (waypoints[i].y - waypoints[i - 1].y) * localT,
+          };
+          break;
+        }
+        acc += segLen;
+      }
+
+      onStep(pos);
+
+      if (rawT < 1) {
+        this.animFrame = requestAnimationFrame(step);
+      } else {
+        this.animFrame = null;
+        if (onComplete) onComplete(waypoints[waypoints.length - 1]);
+      }
+    };
+
+    this.animFrame = requestAnimationFrame(step);
+  }
+
+  cancelAnimation() {
+    if (this.animFrame) {
+      cancelAnimationFrame(this.animFrame);
+      this.animFrame = null;
+    }
+  }
+}

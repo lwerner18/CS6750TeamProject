@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>aisle · Smart Cart 024 — Greenway Market Interactive Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="page-viewport">
+    <div id="cart-stage" class="cart-stage">
+      <!-- Physical Smart Cart Mounted Tablet Bezel -->
+      <div class="tablet-bezel">
+        <div class="tablet-camera-dot" aria-hidden="true"></div>
+
+        <!-- Tablet Display Screen -->
+        <div class="tablet-screen">
+          <!-- Shared Top Navigation Header -->
+          <header class="screen-header">
+            <div class="header-spacer" aria-hidden="true"></div>
+
+            <nav class="step-nav" aria-label="Smart cart workflow">
+              <button type="button" id="step-scan" class="step-pill">
+                Scan list
+              </button>
+              <span class="step-chevron" aria-hidden="true">
+                <svg viewBox="0 0 12 12" width="12" height="12">
+                  <path d="M4.2 2.4L7.8 6L4.2 9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <button type="button" id="step-map" class="step-pill">
+                Store map
+              </button>
+            </nav>
+
+            <div class="store-identity">
+              <div class="store-name">Greenway Market</div>
+              <div class="store-branch">Riverside · Demo store</div>
+            </div>
+          </header>
+
+          <!-- Main Screen Body -->
+          <div class="screen-body">
+            <!-- SCREEN 1: SCAN LIST -->
+            <section id="view-scan" class="screen-view view-scan" aria-label="Scan grocery list">
+              <p class="screen-prompt">
+                Scan your grocery list. We'll find every item and put it on your store map.
+              </p>
+
+              <div class="scan-grid">
+                <!-- Left: Dark Green Scanner Viewfinder -->
+                <div id="scanner-viewfinder" class="scanner-card">
+                  <div class="scanner-top-row">
+                    <span class="scanner-badge">
+                      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                        <path d="M2.5 5.2A1.4 1.4 0 0 1 3.9 3.8h1.5l.9-1.1h3.4l.9 1.1h1.5a1.4 1.4 0 0 1 1.4 1.4v6.2a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+                        <circle cx="8" cy="8.2" r="2.2" fill="none" stroke="currentColor" stroke-width="1.35" />
+                      </svg>
+                      LIST SCANNER
+                    </span>
+                    <span class="scanner-demo-tag">DEMO PREVIEW</span>
+                  </div>
+
+                  <div class="scanner-stage">
+                    <div class="scanner-reticle">
+                      <span class="corner corner-tl" aria-hidden="true"></span>
+                      <span class="corner corner-tr" aria-hidden="true"></span>
+                      <span class="corner corner-bl" aria-hidden="true"></span>
+                      <span class="corner corner-br" aria-hidden="true"></span>
+
+                      <!-- Paper Grocery List Preview -->
+                      <div class="paper-card">
+                        <div class="paper-title">This week's groceries</div>
+                        <div class="paper-subtitle">A few good things for home.</div>
+                        <div class="paper-divider"></div>
+                        <ul id="paper-list-items" class="paper-list"></ul>
+                      </div>
+
+                      <!-- Animated Lime Laser Beam -->
+                      <div class="scan-laser" aria-hidden="true"></div>
+                    </div>
+                  </div>
+
+                  <div id="scanner-status-text" class="scanner-caption">
+                    Position your paper list inside the guide
+                  </div>
+                </div>
+
+                <!-- Right: Instructions & Primary CTA -->
+                <aside class="info-card">
+                  <h1 class="info-heading">From paper to aisle.</h1>
+                  <p class="info-subheading">Your cart knows the way.</p>
+
+                  <ol class="howto-steps">
+                    <li>
+                      <span class="howto-num">1</span>
+                      <div>
+                        <div class="howto-title">Hold your list steady</div>
+                        <div class="howto-desc">Use a handwritten or printed list.</div>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="howto-num">2</span>
+                      <div>
+                        <div class="howto-title">Review your matches</div>
+                        <div class="howto-desc">Check the items before you go.</div>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="howto-num">3</span>
+                      <div>
+                        <div class="howto-title">Find it on the map</div>
+                        <div class="howto-desc">See the aisle, bay and shelf.</div>
+                      </div>
+                    </li>
+                  </ol>
+
+                  <div class="info-cta-wrap">
+                    <button type="button" id="btn-scan-sample" class="primary-lime-btn">
+                      <span class="btn-left-group">
+                        <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true">
+                          <path d="M2.6 5.9A1.6 1.6 0 0 1 4.2 4.3h1.7l1-1.3h4.2l1 1.3h1.7a1.6 1.6 0 0 1 1.6 1.6v7a1.6 1.6 0 0 1-1.6 1.6H4.2a1.6 1.6 0 0 1-1.6-1.6v-7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                          <circle cx="9" cy="9.3" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+                        </svg>
+                        <span>Scan sample list</span>
+                      </span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                    <div class="info-footnote">Interactive demo · no camera access needed</div>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- SCREEN 1.5: REVIEW MY LIST -->
+            <section id="view-review" class="screen-view view-review" hidden aria-label="Review matched grocery list">
+              <div class="view-top-bar">
+                <p class="screen-prompt">
+                  Review your matched items. Add or remove anything before heading into the aisles.
+                </p>
+                <button type="button" id="btn-back-to-scan" class="secondary-white-btn">
+                  ← Scan again
+                </button>
+              </div>
+
+              <div class="review-grid">
+                <div class="white-card review-matched-card">
+                  <div class="review-card-head">
+                    <div>
+                      <h2 class="card-title">Matched grocery list</h2>
+                      <p class="card-subtitle">Matched to Greenway Market · Riverside inventory</p>
+                    </div>
+                    <span id="review-count-label" class="review-count-badge">6 items matched</span>
+                  </div>
+                  <div id="review-items-list" class="review-items-list"></div>
+                </div>
+
+                <aside class="white-card review-add-card">
+                  <h2 class="card-title">Add to your trip</h2>
+                  <p class="card-subtitle">Tap a store item or type anything else you need.</p>
+
+                  <form id="custom-item-form" class="custom-item-form">
+                    <input
+                      type="text"
+                      id="custom-item-input"
+                      class="custom-item-input"
+                      placeholder="e.g. Cheddar cheese, coffee..."
+                      autocomplete="off"
+                    />
+                    <button type="submit" class="custom-add-btn">Add</button>
+                  </form>
+
+                  <div class="quick-add-label">POPULAR IN GREENWAY MARKET</div>
+                  <div id="catalog-quick-add" class="catalog-quick-add"></div>
+
+                  <div class="review-cta-wrap">
+                    <button type="button" id="btn-open-map" class="primary-lime-btn">
+                      <span>Open store map</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- SCREEN 2: STORE MAP -->
+            <section id="view-map" class="screen-view view-map" hidden aria-label="Interactive store map">
+              <div class="view-top-bar">
+                <p class="screen-prompt">
+                  Tap an item to locate it. Tick its box when it's in your cart.
+                </p>
+                <button type="button" id="btn-review-list" class="secondary-white-btn">
+                  ← Review my list
+                </button>
+              </div>
+
+              <div class="map-grid">
+                <!-- Left: My grocery list -->
+                <aside class="white-card grocery-list-card">
+                  <div class="grocery-card-header">
+                    <h2 class="card-title">My grocery list</h2>
+                    <p class="card-subtitle">Tap a name to locate. Tick to pack.</p>
+                  </div>
+
+                  <div id="grocery-list-items" class="grocery-list-items"></div>
+
+                  <div id="list-footer-summary" class="grocery-list-footer">
+                    <strong>0</strong> of 6 in cart · Tick again to undo
+                  </div>
+                </aside>
+
+                <!-- Right: Store floorplan + Selected item detail banner -->
+                <div class="white-card map-panel-card">
+                  <div class="map-panel-header">
+                    <div class="map-title-group">
+                      <span class="map-store-title">Greenway Market</span>
+                      <span class="map-floor-tag">GROUND FLOOR</span>
+                    </div>
+                    <div class="map-legend">
+                      <span class="legend-item">
+                        <span class="legend-dot is-cart"></span>
+                        Your cart
+                      </span>
+                      <span class="legend-item">
+                        <span class="legend-dot is-pin"></span>
+                        List item
+                      </span>
+                    </div>
+                  </div>
+
+                  <div id="store-map-canvas" class="store-map-canvas" title="Click walkways or drag the blue cart pin to simulate moving through the store"></div>
+
+                  <div id="item-detail-card" class="item-detail-card" aria-live="polite"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Shared Bottom Status Bar -->
+          <footer class="screen-footer">
+            <div class="footer-left">
+              <span class="cart-id-group">
+                <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">
+                  <path d="M2.2 3.2h2l1.6 7.4a1 1 0 0 0 1 .8h6.7a1 1 0 0 0 1-.8l1-4.8H5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+                  <circle cx="7.2" cy="14.2" r="1.1" fill="currentColor" />
+                  <circle cx="13.2" cy="14.2" r="1.1" fill="currentColor" />
+                </svg>
+                <span>CART 024</span>
+              </span>
+              <span class="footer-divider" aria-hidden="true"></span>
+            </div>
+
+            <div class="footer-right">
+              <span class="footer-meta-label">Sample list &amp; store locations</span>
+              <span class="status-chip">
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <path d="M2.3 6.2a8.3 8.3 0 0 1 11.4 0M4.6 8.7a5 5 0 0 1 6.8 0M6.9 11.2a1.7 1.7 0 0 1 2.2 0" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+                </svg>
+                Connected
+              </span>
+              <span class="status-chip">
+                <svg viewBox="0 0 20 12" width="16" height="10" aria-hidden="true">
+                  <rect x="1" y="1.5" width="15" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" />
+                  <rect x="3" y="3.5" width="10.5" height="5" rx="0.8" fill="currentColor" />
+                  <path d="M18 4.2v3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+                92%
+              </span>
+            </div>
+          </footer>
+        </div>
+
+        <!-- Bottom Bezel Branding -->
+        <div class="bezel-bottom-bar" aria-hidden="true">
+          <span class="bezel-brand">aisle</span>
+          <span class="bezel-model">SMART CART 024</span>
+        </div>
+      </div>
+
+      <!-- Physical Shopping Cart Handlebar & Wire Basket Mount -->
+      <div class="cart-hardware-mount" aria-hidden="true">
+        <svg viewBox="0 0 1200 135" class="cart-handlebar-svg" preserveAspectRatio="xMidYMin meet">
+          <defs>
+            <linearGradient id="handleGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2D4D3F" />
+              <stop offset="35%" stop-color="#1E382C" />
+              <stop offset="100%" stop-color="#14271F" />
+            </linearGradient>
+            <linearGradient id="gripGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#325546" />
+              <stop offset="40%" stop-color="#1F3B2F" />
+              <stop offset="100%" stop-color="#13251D" />
+            </linearGradient>
+            <linearGradient id="metalGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#9CA5A8" />
+              <stop offset="45%" stop-color="#D5DCE0" />
+              <stop offset="100%" stop-color="#8F989B" />
+            </linearGradient>
+          </defs>
+
+          <!-- Vertical wire basket bars -->
+          <g stroke="#B8C0C3" stroke-width="4" stroke-linecap="round">
+            <line x1="160" y1="108" x2="178" y2="135" />
+            <line x1="210" y1="108" x2="224" y2="135" />
+            <line x1="260" y1="108" x2="270" y2="135" />
+            <line x1="310" y1="108" x2="316" y2="135" />
+            <line x1="360" y1="108" x2="363" y2="135" />
+            <line x1="410" y1="108" x2="411" y2="135" />
+            <line x1="460" y1="108" x2="460" y2="135" />
+            <line x1="510" y1="108" x2="510" y2="135" />
+            <line x1="560" y1="108" x2="560" y2="135" />
+            <line x1="640" y1="108" x2="640" y2="135" />
+            <line x1="690" y1="108" x2="690" y2="135" />
+            <line x1="740" y1="108" x2="740" y2="135" />
+            <line x1="790" y1="108" x2="789" y2="135" />
+            <line x1="840" y1="108" x2="837" y2="135" />
+            <line x1="890" y1="108" x2="884" y2="135" />
+            <line x1="940" y1="108" x2="930" y2="135" />
+            <line x1="990" y1="108" x2="976" y2="135" />
+            <line x1="1040" y1="108" x2="1022" y2="135" />
+          </g>
+
+          <!-- Top metal basket rim -->
+          <path d="M 102 135 Q 112 108 148 108 L 1052 108 Q 1088 108 1098 135" fill="none" stroke="#9EA7AA" stroke-width="6.5" stroke-linecap="round" />
+          <path d="M 106 135 Q 115 110 148 110 L 1052 110 Q 1085 110 1094 135" fill="none" stroke="#D3DADF" stroke-width="2" stroke-linecap="round" />
+
+          <!-- Left & Right metallic handlebar stems -->
+          <path d="M 80 74 C 80 96, 86 112, 108 124 L 116 116 C 102 107, 100 94, 100 74 Z" fill="url(#metalGrad)" stroke="#7D8689" stroke-width="1.5" />
+          <path d="M 1120 74 C 1120 96, 1114 112, 1092 124 L 1084 116 C 1098 107, 1100 94, 1100 74 Z" fill="url(#metalGrad)" stroke="#7D8689" stroke-width="1.5" />
+
+          <!-- Center Tablet Mounting Stem (behind clamp) -->
+          <rect x="565" y="0" width="70" height="32" rx="4" fill="#8C9392" />
+          <rect x="565" y="0" width="70" height="9" fill="#5D6463" opacity="0.55" />
+
+          <!-- Main Dark Forest Green Handlebar -->
+          <rect x="44" y="36" width="1112" height="36" rx="18" fill="url(#handleGrad)" />
+          <line x1="168" y1="42" x2="1032" y2="42" stroke="#3F6554" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+
+          <!-- Left & Right Ergonomic Hand Grips -->
+          <rect x="18" y="30" width="154" height="48" rx="22" fill="url(#gripGrad)" stroke="#162920" stroke-width="1.5" />
+          <line x1="36" y1="37" x2="152" y2="37" stroke="#426958" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+
+          <rect x="1028" y="30" width="154" height="48" rx="22" fill="url(#gripGrad)" stroke="#162920" stroke-width="1.5" />
+          <line x1="1048" y1="37" x2="1164" y2="37" stroke="#426958" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+
+          <!-- Center Mounting Clamp Over Handlebar -->
+          <rect x="565" y="28" width="70" height="50" rx="10" fill="#565D5C" stroke="#3D4342" stroke-width="1.5" />
+          <rect x="567" y="30" width="66" height="14" rx="6" fill="#777F7E" opacity="0.45" />
+          <circle cx="585" cy="54" r="3.2" fill="#2F3534" />
+          <circle cx="615" cy="54" r="3.2" fill="#2F3534" />
+        </svg>
+      </div>
+    </div>
+  </main>
+
+  <!-- Unobtrusive Usability Testing & Demo Controls (outside the smart cart UI) -->
+  <div class="demo-controls-anchor">
+    <button
+      type="button"
+      id="demo-controls-toggle"
+      class="demo-controls-pill"
+      aria-expanded="false"
+      aria-controls="demo-controls-panel"
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        <circle cx="5.5" cy="4.5" r="1.7" fill="#FFFFFF" stroke="currentColor" stroke-width="1.4" />
+        <circle cx="10.5" cy="8" r="1.7" fill="#FFFFFF" stroke="currentColor" stroke-width="1.4" />
+        <circle cx="6.5" cy="11.5" r="1.7" fill="#FFFFFF" stroke="currentColor" stroke-width="1.4" />
+      </svg>
+      <span>Test controls</span>
+    </button>
+
+    <div id="demo-controls-panel" class="demo-controls-panel" hidden>
+      <div class="controls-header">
+        <strong>Simulation &amp; Usability Tools</strong>
+        <button type="button" id="demo-controls-close" class="controls-close-btn" aria-label="Close test controls">×</button>
+      </div>
+
+      <div class="controls-section">
+        <div class="controls-label">Scenario presets</div>
+        <div class="preset-btn-group">
+          <button type="button" class="preset-btn is-active" data-preset="fresh">Start at scan</button>
+          <button type="button" class="preset-btn" data-preset="midshop">Mid-shop (2/6)</button>
+          <button type="button" class="preset-btn" data-preset="large">10-item trip</button>
+        </div>
+      </div>
+
+      <div class="controls-section">
+        <label class="controls-toggle-row">
+          <input type="checkbox" id="toggle-auto-move" checked />
+          <span>Roll cart to aisle when item is ticked</span>
+        </label>
+        <label class="controls-toggle-row">
+          <input type="checkbox" id="toggle-hardware" checked />
+          <span>Show smart cart bezel &amp; handlebar</span>
+        </label>
+      </div>
+
+      <div class="controls-section">
+        <div class="controls-label">Tip for testers</div>
+        <p class="controls-tip">
+          On the store map, click any walkway or drag the blue <strong>A</strong> marker to simulate walking through Greenway Market.
+        </p>
+      </div>
+
+      <div class="controls-section controls-telemetry">
+        <div class="controls-label">Session log (local only)</div>
+        <div id="telemetry-summary" class="telemetry-summary">0 events</div>
+        <div class="controls-actions">
+          <button type="button" id="btn-reset-demo" class="ctrl-btn">Reset</button>
+          <button type="button" id="btn-export-json" class="ctrl-btn">Export JSON</button>
+          <button type="button" id="btn-export-csv" class="ctrl-btn">Export CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
