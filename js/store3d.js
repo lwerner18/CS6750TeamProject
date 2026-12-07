@@ -2,7 +2,6 @@
 // Maps 1:1 to the 640x285 floorplan coordinates in js/data.js (16 map units = 1 meter)
 
 import { AISLES, CHECKOUT_POS, ENTRANCE_POS, ZONES } from './data.js';
-import { getAllShelfSections } from './shelves.js';
 
 const MAP_SCALE = 16; // 16 floorplan units = 1.0 meter
 const STORE_W = 640 / MAP_SCALE; // 40.0m
@@ -1060,47 +1059,55 @@ export class Store3DEngine {
     return false;
   }
 
-  // Find closest browsable shelf section or checkout lane within reach
+  // Find the closest grocery list item within reach (or Checkouts at the front of the store)
   getNearbyInteraction() {
-    const reachM = 2.45;
-    const fx = Math.sin(this.yaw);
-    const fz = -Math.cos(this.yaw);
+    const items = this.callbacks.getCandidateItems ? this.callbacks.getCandidateItems() : [];
+    const selectedId = this.callbacks.getSelectedId ? this.callbacks.getSelectedId() : null;
+    const reachM = 2.8;
 
-    let best = null;
+    let bestItem = null;
     let bestScore = Infinity;
 
-    for (const section of getAllShelfSections()) {
-      const r = section.worldRect;
-      const x0 = toWorld(r.x), z0 = toWorld(r.y);
-      const x1 = toWorld(r.x + r.w), z1 = toWorld(r.y + r.h);
-      const cx = Math.max(x0, Math.min(this.x, x1));
-      const cz = Math.max(z0, Math.min(this.z, z1));
-      const dx = cx - this.x;
-      const dz = cz - this.z;
-      const dist = Math.hypot(dx, dz);
+    for (const item of items) {
+      const ix = toWorld(item.accessPoint.x);
+      const iz = toWorld(item.accessPoint.y);
+      const dist = Math.hypot(this.x - ix, this.z - iz);
       if (dist <= reachM) {
-        // Favor shelves you're actually facing toward
-        const dot = dist > 0.01 ? (dx * fx + dz * fz) / dist : 1;
-        const score = dist - dot * 0.85;
+        // Slightly prefer the item the shopper selected on the cart screen
+        const score = dist - (item.id === selectedId ? 0.65 : 0);
         if (score < bestScore) {
           bestScore = score;
-          best = { type: 'shelf', section, dist };
+          bestItem = { type: 'item', item, dist };
         }
       }
     }
+
+    if (bestItem) return bestItem;
 
     // Check proximity to Front Checkouts
     const chkX = toWorld(CHECKOUT_POS.x);
     const chkZ = toWorld(252);
     const chkDist = Math.hypot(this.x - chkX, this.z - chkZ);
     if (chkDist <= 3.6) {
-      const score = chkDist - 0.6;
-      if (score < bestScore) {
-        best = { type: 'checkout', dist: chkDist };
-      }
+      return { type: 'checkout', dist: chkDist };
     }
 
-    return best;
+    return null;
+  }
+
+  refreshNearby() {
+    const nearby = this.getNearbyInteraction();
+    const nearbyKey = nearby
+      ? nearby.type === 'checkout'
+        ? 'checkout'
+        : `item:${nearby.item.id}`
+      : null;
+    if (nearbyKey !== this.lastNearbyId) {
+      this.lastNearbyId = nearbyKey;
+      if (this.callbacks.onNearbyChange) {
+        this.callbacks.onNearbyChange(nearby);
+      }
+    }
   }
 
   updatePhysics(dt) {
@@ -1160,14 +1167,7 @@ export class Store3DEngine {
       this.notifyPose();
     }
 
-    const nearby = this.getNearbyInteraction();
-    const nearbyKey = nearby ? (nearby.type === 'checkout' ? 'checkout' : nearby.section.id) : null;
-    if (nearbyKey !== this.lastNearbyId) {
-      this.lastNearbyId = nearbyKey;
-      if (this.callbacks.onNearbyChange) {
-        this.callbacks.onNearbyChange(nearby);
-      }
-    }
+    this.refreshNearby();
   }
 
   resizeIfNeeded() {

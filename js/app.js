@@ -29,7 +29,6 @@ const state = {
   routeToCheckout: false,
   isScanning: false,
   nearbyInteraction: null,
-  activeShelf: null,
   autoTickOnPick: false,
   allowMapTeleport: false,
   preset: 'fresh',
@@ -38,8 +37,6 @@ const state = {
 const els = {
   simShell: document.getElementById('sim-shell'),
   canvas3d: document.getElementById('store-3d-canvas'),
-  fpCartRig: document.getElementById('fp-cart-rig'),
-  cartStage: document.getElementById('cart-stage'),
   btnOpenBasket: document.getElementById('btn-open-basket'),
   hudBasketCount: document.getElementById('hud-basket-count'),
   basketVisualItems: document.getElementById('basket-visual-items'),
@@ -75,12 +72,6 @@ const els = {
   mapContainer: document.getElementById('store-map-canvas'),
   detailCard: document.getElementById('item-detail-card'),
   // Modals
-  shelfModal: document.getElementById('shelf-modal'),
-  shelfModalBadge: document.getElementById('shelf-modal-badge'),
-  shelfModalTitle: document.getElementById('shelf-modal-title'),
-  shelfModalSub: document.getElementById('shelf-modal-sub'),
-  shelfTiersBody: document.getElementById('shelf-tiers-body'),
-  btnCloseShelf: document.getElementById('btn-close-shelf'),
   basketModal: document.getElementById('basket-modal'),
   basketModalBody: document.getElementById('basket-modal-body'),
   btnCloseBasket: document.getElementById('btn-close-basket'),
@@ -106,7 +97,7 @@ let toastTimer = null;
 let cartBobPhase = 0;
 
 function isAnyModalOpen() {
-  return !els.shelfModal.hidden || !els.basketModal.hidden || !els.checkoutModal.hidden;
+  return !els.basketModal.hidden || !els.checkoutModal.hidden;
 }
 
 function sync3DActiveState() {
@@ -121,7 +112,21 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     els.shopToast.hidden = true;
-  }, 2800);
+  }, 2600);
+}
+
+function toBasketEntry(item) {
+  return {
+    key: item.id,
+    catalogId: item.id,
+    name: item.name,
+    qty: item.qty,
+    price: item.price ?? 3.99,
+    pkgType: item.pkgType || 'box',
+    color: item.color || '#355c47',
+    accent: item.accent || '#d3ee78',
+    sectionTitle: item.shortLocation,
+  };
 }
 
 function loadPreset(presetName, { logReset = true } = {}) {
@@ -137,8 +142,8 @@ function loadPreset(presetName, { logReset = true } = {}) {
     state.packedIds.add('bananas');
     state.packedIds.add('avocados');
     state.basket.push(
-      { key: 'bananas', catalogId: 'bananas', name: 'Bananas', qty: '6 pieces', price: 1.89, pkgType: 'fruit', color: '#e8c93a', accent: '#fff3a1', sectionTitle: 'Produce · P1' },
-      { key: 'avocados', catalogId: 'avocados', name: 'Avocados', qty: '2 pieces', price: 2.99, pkgType: 'fruit', color: '#3c5733', accent: '#8cb565', sectionTitle: 'Produce · P2' }
+      toBasketEntry(getCatalogItem('bananas')),
+      toBasketEntry(getCatalogItem('avocados'))
     );
     state.selectedId = 'sourdough';
     state.view = 'map';
@@ -160,6 +165,7 @@ function loadPreset(presetName, { logReset = true } = {}) {
     const pose = store3d.getMapPose();
     state.cartPos = { x: pose.x, y: pose.y };
     state.cartYaw = pose.yaw;
+    store3d.refreshNearby();
   }
 
   if (logReset) {
@@ -183,6 +189,7 @@ function setTabletFocused(focused) {
   state.tabletFocused = focused;
   telemetry.log('tablet_focus_toggled', { focused });
   renderLayoutPosture();
+  renderNearbyPrompt();
   sync3DActiveState();
 }
 
@@ -303,6 +310,7 @@ function addItemToList(item) {
   if (!state.selectedId) state.selectedId = item.id;
   state.routeToCheckout = false;
   telemetry.log('list_item_added', { itemId: item.id, name: item.name, location: item.shortLocation });
+  store3d?.refreshNearby();
   renderAll();
 }
 
@@ -312,6 +320,7 @@ function removeItemFromList(itemId) {
   state.packedIds.delete(itemId);
   if (state.selectedId === itemId) state.selectedId = state.items[0]?.id || null;
   if (removed) telemetry.log('list_item_removed', { itemId, name: removed.name });
+  store3d?.refreshNearby();
   renderAll();
 }
 
@@ -370,6 +379,7 @@ function selectItem(itemId, source = 'list') {
   if (item) {
     telemetry.log('item_selected', { itemId, name: item.name, source });
   }
+  store3d?.refreshNearby();
   renderGroceryList();
   renderMapAndDetail();
   renderDemoControls();
@@ -490,7 +500,7 @@ function renderDetailBanner() {
 }
 
 // =========================================================
-// PHYSICAL WIRE CART BASKET RENDERER, SHELF BROWSING & CHECKOUT
+// DIRECT 1-CLICK / PRESS-E ADD TO CART + BASKET & CHECKOUT
 // =========================================================
 
 function renderNearbyPrompt() {
@@ -504,12 +514,44 @@ function renderNearbyPrompt() {
   if (nearby.type === 'checkout') {
     els.nearbyIcon.textContent = '✓';
     els.nearbyTitle.textContent = 'Check out at Lane 01';
-    els.nearbySub.textContent = `${state.basket.length} item${state.basket.length === 1 ? '' : 's'} in your basket · Press E or click`;
-  } else {
-    els.nearbyIcon.textContent = '🛍';
-    els.nearbyTitle.textContent = `Browse ${nearby.section.title}`;
-    els.nearbySub.textContent = `${nearby.section.bayTag} · Press E or click shelf`;
+    els.nearbySub.textContent = `${state.basket.length} item${state.basket.length === 1 ? '' : 's'} in your cart · Click or press E`;
+  } else if (nearby.type === 'item') {
+    const item = nearby.item;
+    els.nearbyIcon.innerHTML = renderBasketItemArtwork(item);
+    els.nearbyTitle.textContent = `Add ${item.name} to cart`;
+    els.nearbySub.textContent = `${item.shortLocation} · ${item.shelfDetail} · Click or press E`;
   }
+}
+
+function addNearbyItemToCart(item) {
+  if (!item || state.basket.some((b) => b.key === item.id)) return;
+
+  state.basket.push(toBasketEntry(item));
+  telemetry.log('basket_item_added', {
+    itemId: item.id,
+    name: item.name,
+    location: item.shortLocation,
+  });
+
+  if (state.autoTickOnPick) {
+    state.packedIds.add(item.id);
+    const allPacked = state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
+    if (allPacked) {
+      state.routeToCheckout = true;
+      showToast(`Added ${item.name} — all items in cart! Head to Checkouts.`);
+    } else {
+      showToast(`Added ${item.name} to cart & ticked on screen`);
+    }
+    renderGroceryList();
+    renderMapAndDetail();
+  } else {
+    showToast(`Added ${item.name} to cart — tick its box on your cart screen`);
+  }
+
+  renderBasketHUD();
+  store3d?.refreshNearby();
+  renderNearbyPrompt();
+  renderDemoControls();
 }
 
 function renderBasketHUD() {
@@ -519,12 +561,11 @@ function renderBasketHUD() {
   if (state.basket.length === 0) {
     const hint = document.createElement('div');
     hint.className = 'basket-empty-hint';
-    hint.textContent = 'Cart basket empty — push to an aisle & press E to pick items';
+    hint.textContent = 'Follow the map on your handlebar screen · press E at each item';
     els.basketVisualItems.appendChild(hint);
     return;
   }
 
-  // Render crisp illustrated physical grocery items sitting inside the wire basket!
   for (const item of state.basket.slice(0, 10)) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -542,111 +583,6 @@ function renderBasketHUD() {
   }
 }
 
-function openShelfModal(section) {
-  state.activeShelf = section;
-  telemetry.log('shelf_opened', { sectionId: section.id, title: section.title });
-
-  els.shelfModalBadge.textContent = section.bayTag.toUpperCase();
-  els.shelfModalTitle.textContent = section.title;
-  els.shelfModalSub.textContent = `${section.subtitle} — Click any item to drop it into your cart.`;
-
-  renderShelfTiers(section);
-  els.shelfModal.hidden = false;
-  renderNearbyPrompt();
-  sync3DActiveState();
-}
-
-function renderShelfTiers(section) {
-  els.shelfTiersBody.innerHTML = '';
-
-  for (const tier of section.tiers) {
-    const block = document.createElement('div');
-    block.className = 'shelf-tier-block';
-    block.innerHTML = `
-      <div class="shelf-tier-label">
-        <span>${escapeHtml(tier.label)}</span>
-      </div>
-      <div class="shelf-products-grid"></div>
-    `;
-
-    const grid = block.querySelector('.shelf-products-grid');
-
-    for (const prod of tier.products) {
-      const prodKey = prod.catalogId || prod.id;
-      const inBasket = state.basket.some((b) => b.key === prodKey);
-
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `shelf-product-card${inBasket ? ' in-basket' : ''}`;
-      card.innerHTML = `
-        <div class="product-pkg-preview" style="background:${prod.accent}44">
-          ${renderBasketItemArtwork(prod)}
-        </div>
-        <div class="product-card-name">${escapeHtml(prod.name)}</div>
-        <div class="product-card-cue">${escapeHtml(prod.visualCue)} · ${escapeHtml(prod.qty)}</div>
-        <div class="product-card-foot">
-          <span>$${prod.price.toFixed(2)}</span>
-          <span class="product-action-pill">${inBasket ? 'In cart ✓' : '+ Put in cart'}</span>
-        </div>
-      `;
-
-      card.addEventListener('click', () => {
-        toggleBasketProduct(prod, section);
-        renderShelfTiers(section);
-      });
-
-      grid.appendChild(card);
-    }
-
-    els.shelfTiersBody.appendChild(block);
-  }
-}
-
-function toggleBasketProduct(prod, section) {
-  const prodKey = prod.catalogId || prod.id;
-  const existingIdx = state.basket.findIndex((b) => b.key === prodKey);
-  const matchingListItem = state.items.find(
-    (item) =>
-      item.id === prod.catalogId ||
-      item.name.toLowerCase() === prod.name.toLowerCase()
-  );
-
-  if (existingIdx >= 0) {
-    state.basket.splice(existingIdx, 1);
-    telemetry.log('basket_item_removed', { name: prod.name, sectionId: section.id });
-    showToast(`Put ${prod.name} back on the shelf`);
-  } else {
-    state.basket.push({
-      key: prodKey,
-      catalogId: prod.catalogId || null,
-      name: prod.name,
-      qty: prod.qty,
-      price: prod.price,
-      pkgType: prod.pkgType,
-      color: prod.color,
-      accent: prod.accent,
-      sectionTitle: section.title,
-    });
-    telemetry.log('basket_item_added', {
-      name: prod.name,
-      sectionId: section.id,
-      onList: Boolean(matchingListItem),
-    });
-
-    if (state.autoTickOnPick && matchingListItem) {
-      state.packedIds.add(matchingListItem.id);
-      renderGroceryList();
-      renderMapAndDetail();
-      showToast(`Dropped ${prod.name} into cart & ticked on tablet!`);
-    } else {
-      showToast(`Dropped ${prod.name} into cart — tick it off on your handlebar screen`);
-    }
-  }
-
-  renderBasketHUD();
-  renderDemoControls();
-}
-
 function openBasketModal() {
   renderBasketModalBody();
   els.basketModal.hidden = false;
@@ -659,7 +595,7 @@ function renderBasketModalBody() {
     els.basketModalBody.innerHTML = `
       <div class="basket-empty">
         Your shopping cart is empty.<br />
-        Push your cart to an aisle or department and press <strong>E</strong> (or click the shelf) to pick up groceries.
+        Push your cart to an item on your map and press <strong>E</strong> (or click) to drop it in.
       </div>
     `;
     return;
@@ -678,16 +614,17 @@ function renderBasketModalBody() {
         </div>
         <div>
           <strong>${escapeHtml(item.name)}</strong>
-          <div class="basket-item-meta">${escapeHtml(item.qty)} · Picked from ${escapeHtml(item.sectionTitle)} · $${item.price.toFixed(2)}</div>
+          <div class="basket-item-meta">${escapeHtml(item.qty)} · ${escapeHtml(item.sectionTitle)} · $${item.price.toFixed(2)}</div>
         </div>
       </div>
-      <button type="button" class="secondary-white-btn">Return to shelf</button>
+      <button type="button" class="secondary-white-btn">Remove</button>
     `;
     row.querySelector('button').addEventListener('click', () => {
       state.basket = state.basket.filter((b) => b.key !== item.key);
       telemetry.log('basket_item_removed', { name: item.name, source: 'basket_modal' });
       renderBasketHUD();
       renderBasketModalBody();
+      store3d?.refreshNearby();
       renderDemoControls();
     });
     els.basketModalBody.appendChild(row);
@@ -703,23 +640,16 @@ function openCheckoutModal() {
   const summary = telemetry.getSummary();
   const matched = [];
   const missed = [];
-  const usedBasketKeys = new Set();
 
   for (const listItem of state.items) {
-    const found = state.basket.find(
-      (b) =>
-        !usedBasketKeys.has(b.key) &&
-        (b.catalogId === listItem.id || b.name.toLowerCase() === listItem.name.toLowerCase())
-    );
+    const found = state.basket.find((b) => b.key === listItem.id);
     if (found) {
-      usedBasketKeys.add(found.key);
       matched.push({ listItem, basketItem: found, ticked: state.packedIds.has(listItem.id) });
     } else {
       missed.push(listItem);
     }
   }
 
-  const extras = state.basket.filter((b) => !usedBasketKeys.has(b.key));
   const totalPrice = state.basket.reduce((sum, b) => sum + b.price, 0);
   const tickedCount = state.items.filter((i) => state.packedIds.has(i.id)).length;
 
@@ -727,7 +657,6 @@ function openCheckoutModal() {
     matchedCount: matched.length,
     listCount: state.items.length,
     missedCount: missed.length,
-    extraCount: extras.length,
     tickedCount,
     distanceM: summary.distanceM,
     elapsedSec: summary.elapsedSec,
@@ -740,11 +669,11 @@ function openCheckoutModal() {
   els.checkoutModalBody.innerHTML = `
     <div class="receipt-score-grid">
       <div class="receipt-stat">
-        <div class="receipt-stat-label">List Accuracy</div>
+        <div class="receipt-stat-label">Items Found</div>
         <div class="receipt-stat-val">${matched.length}/${state.items.length}</div>
       </div>
       <div class="receipt-stat">
-        <div class="receipt-stat-label">Tablet Ticked</div>
+        <div class="receipt-stat-label">Screen Ticked</div>
         <div class="receipt-stat-val">${tickedCount}/${state.items.length}</div>
       </div>
       <div class="receipt-stat">
@@ -778,15 +707,6 @@ function openCheckoutModal() {
           </li>`
           )
           .join('')}
-        ${extras
-          .map(
-            (e) => `
-          <li>
-            <span>+ <strong>${escapeHtml(e.name)}</strong> (${escapeHtml(e.sectionTitle)})</span>
-            <span class="tag-warn">Extra / not on list · $${e.price.toFixed(2)}</span>
-          </li>`
-          )
-          .join('')}
       </ul>
     </div>
 
@@ -794,7 +714,6 @@ function openCheckoutModal() {
       <h3>Receipt Total &amp; Study Telemetry</h3>
       <ul class="receipt-list">
         <li><span>Total rung up (${state.basket.length} items)</span><strong>$${totalPrice.toFixed(2)}</strong></li>
-        <li><span>Shelves browsed</span><strong>${summary.shelvesOpened}</strong></li>
         <li><span>Smart cart item taps</span><strong>${summary.selects}</strong></li>
       </ul>
     </div>
@@ -816,10 +735,8 @@ function openCheckoutModal() {
 }
 
 function closeAllModals() {
-  els.shelfModal.hidden = true;
   els.basketModal.hidden = true;
   els.checkoutModal.hidden = true;
-  state.activeShelf = null;
   renderNearbyPrompt();
   sync3DActiveState();
 }
@@ -828,8 +745,8 @@ function triggerNearbyInteraction(interaction = state.nearbyInteraction) {
   if (!interaction) return;
   if (interaction.type === 'checkout') {
     openCheckoutModal();
-  } else if (interaction.type === 'shelf') {
-    openShelfModal(interaction.section);
+  } else if (interaction.type === 'item') {
+    addNearbyItemToCart(interaction.item);
   }
 }
 
@@ -841,7 +758,7 @@ function renderDemoControls() {
   els.toggleMapTeleport.checked = state.allowMapTeleport;
 
   const s = telemetry.getSummary();
-  els.telemetrySummary.textContent = `${s.distanceM}m pushed · ${s.shelvesOpened} shelves · ${state.basket.length} in cart · ${s.packs} ticked`;
+  els.telemetrySummary.textContent = `${s.distanceM}m pushed · ${state.basket.length} in cart · ${s.packs} ticked · ${s.selects} screen taps`;
 }
 
 function exportJSON() {
@@ -884,6 +801,9 @@ function updateCartRigMotion(speed = 0, turnVel = 0) {
 
 function init3DEngine() {
   store3d = new Store3DEngine(els.canvas3d, {
+    getCandidateItems: () =>
+      state.items.filter((item) => !state.basket.some((b) => b.key === item.id)),
+    getSelectedId: () => state.selectedId,
     onPoseChange: (pose) => {
       state.cartPos = { x: pose.x, y: pose.y };
       state.cartYaw = pose.yaw;
@@ -917,11 +837,10 @@ function bindEvents() {
   els.btnNearbyAction.addEventListener('click', () => triggerNearbyInteraction());
   els.btnOpenBasket.addEventListener('click', openBasketModal);
 
-  els.btnCloseShelf.addEventListener('click', closeAllModals);
   els.btnCloseBasket.addEventListener('click', closeAllModals);
   els.btnCloseCheckout.addEventListener('click', closeAllModals);
 
-  for (const modal of [els.shelfModal, els.basketModal, els.checkoutModal]) {
+  for (const modal of [els.basketModal, els.checkoutModal]) {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeAllModals();
     });
@@ -982,11 +901,8 @@ function bindEvents() {
       return;
     }
 
-    if (e.key.toLowerCase() === 'e' && state.view === 'map') {
-      if (!els.shelfModal.hidden) {
-        e.preventDefault();
-        closeAllModals();
-      } else if (!state.tabletFocused && !isAnyModalOpen() && state.nearbyInteraction) {
+    if (e.key.toLowerCase() === 'e' && state.view === 'map' && !state.tabletFocused && !isAnyModalOpen()) {
+      if (state.nearbyInteraction) {
         e.preventDefault();
         triggerNearbyInteraction();
       }

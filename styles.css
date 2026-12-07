@@ -256,15 +256,23 @@ input {
 }
 
 .nearby-action-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--lime-accent);
-  color: var(--forest-dark);
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--lime-accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 16px;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.nearby-action-icon svg {
+  width: 32px;
+  height: 32px;
 }
 
 .nearby-action-copy {

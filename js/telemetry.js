@@ -33,11 +33,7 @@ export class SessionTelemetry {
     const selects = this.events.filter((e) => e.type === 'item_selected').length;
     const packs = this.events.filter((e) => e.type === 'item_packed').length;
     const unpacks = this.events.filter((e) => e.type === 'item_unpacked').length;
-    const shelvesOpened = this.events.filter((e) => e.type === 'shelf_opened').length;
     const basketAdds = this.events.filter((e) => e.type === 'basket_item_added').length;
-    const wrongPicks = this.events.filter(
-      (e) => e.type === 'basket_item_added' && e.onList === false
-    ).length;
 
     return {
       sessionId: this.sessionId,
@@ -48,9 +44,7 @@ export class SessionTelemetry {
       selects,
       packs,
       unpacks,
-      shelvesOpened,
       basketAdds,
-      wrongPicks,
     };
   }
 
