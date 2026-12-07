@@ -1,6 +1,8 @@
-// Main application controller combining the First-Person 3D Greenway Market store
-// with the handlebar-mounted "aisle" Smart Cart 024 tablet interface
+// Main application controller combining the full-screen First-Person 3D Greenway Market store,
+// visible wire shopping cart basket with illustrated physical groceries,
+// and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
+import { renderBasketItemArtwork } from './basketArt.js';
 import {
   CATALOG,
   DEFAULT_SAMPLE_IDS,
@@ -17,11 +19,11 @@ const telemetry = new SessionTelemetry();
 
 const state = {
   view: 'scan', // 'scan' | 'review' | 'map'
-  tabletFocused: true, // true during Scan/Review or when user expands tablet
+  tabletFocused: true,
   items: [],
   selectedId: null,
-  packedIds: new Set(), // items ticked off on the smart cart tablet
-  basket: [], // physical items picked off 3D store shelves into the wire cart basket
+  packedIds: new Set(),
+  basket: [],
   cartPos: { ...ENTRANCE_POS },
   cartYaw: 0.08,
   routeToCheckout: false,
@@ -36,6 +38,8 @@ const state = {
 const els = {
   simShell: document.getElementById('sim-shell'),
   canvas3d: document.getElementById('store-3d-canvas'),
+  fpCartRig: document.getElementById('fp-cart-rig'),
+  cartStage: document.getElementById('cart-stage'),
   btnOpenBasket: document.getElementById('btn-open-basket'),
   hudBasketCount: document.getElementById('hud-basket-count'),
   basketVisualItems: document.getElementById('basket-visual-items'),
@@ -99,6 +103,7 @@ const els = {
 let mapRenderer = null;
 let store3d = null;
 let toastTimer = null;
+let cartBobPhase = 0;
 
 function isAnyModalOpen() {
   return !els.shelfModal.hidden || !els.basketModal.hidden || !els.checkoutModal.hidden;
@@ -131,10 +136,9 @@ function loadPreset(presetName, { logReset = true } = {}) {
     state.items = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
     state.packedIds.add('bananas');
     state.packedIds.add('avocados');
-    // Pre-populate physical basket with Bananas & Avocados to match midshop state
     state.basket.push(
-      { key: 'bananas', catalogId: 'bananas', name: 'Bananas', qty: '6 pieces', price: 1.89, color: '#e8c93a', sectionTitle: 'Produce · P1' },
-      { key: 'avocados', catalogId: 'avocados', name: 'Avocados', qty: '2 pieces', price: 2.99, color: '#3c5733', sectionTitle: 'Produce · P2' }
+      { key: 'bananas', catalogId: 'bananas', name: 'Bananas', qty: '6 pieces', price: 1.89, pkgType: 'fruit', color: '#e8c93a', accent: '#fff3a1', sectionTitle: 'Produce · P1' },
+      { key: 'avocados', catalogId: 'avocados', name: 'Avocados', qty: '2 pieces', price: 2.99, pkgType: 'fruit', color: '#3c5733', accent: '#8cb565', sectionTitle: 'Produce · P2' }
     );
     state.selectedId = 'sourdough';
     state.view = 'map';
@@ -168,11 +172,7 @@ function loadPreset(presetName, { logReset = true } = {}) {
 
 function setView(nextView) {
   state.view = nextView;
-  if (nextView === 'map') {
-    state.tabletFocused = false;
-  } else {
-    state.tabletFocused = true;
-  }
+  state.tabletFocused = nextView !== 'map';
   telemetry.log('view_change', { view: nextView });
   renderAll();
   sync3DActiveState();
@@ -204,8 +204,8 @@ function renderLayoutPosture() {
   const showToggle = state.view === 'map';
   els.btnToggleFocus.hidden = !showToggle;
   els.tabletFocusLabel.textContent = state.tabletFocused
-    ? '⤡ Back to aisle'
-    : '⤢ Expand tablet';
+    ? '⤡ Back to cart'
+    : '⤢ Zoom tablet';
 }
 
 function renderTopSteps() {
@@ -338,7 +338,7 @@ function renderGroceryList() {
         aria-label="${isPacked ? 'Uncheck' : 'Check'} ${escapeHtml(item.name)}"
         aria-pressed="${String(isPacked)}"
       >
-        ${isPacked ? '<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M2.5 7.3L5.6 10.3L11.5 3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+        ${isPacked ? '<svg viewBox="0 0 14 14" width="10" height="10" aria-hidden="true"><path d="M2.5 7.3L5.6 10.3L11.5 3.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
       </button>
     `;
 
@@ -359,7 +359,7 @@ function renderGroceryList() {
   const totalCount = state.items.length;
   els.listFooter.innerHTML =
     totalCount > 0 && packedCount === totalCount
-      ? `<strong>${packedCount}</strong> of ${totalCount} in cart · Push cart to Checkouts!`
+      ? `<strong>${packedCount}</strong> of ${totalCount} in cart · Head to Checkouts!`
       : `<strong>${packedCount}</strong> of ${totalCount} in cart · Tick again to undo`;
 }
 
@@ -443,17 +443,17 @@ function renderDetailBanner() {
     els.detailCard.innerHTML = `
       <div class="detail-badge" aria-hidden="true">✓</div>
       <div class="detail-primary">
-        <div class="detail-title">Head to Checkouts</div>
+        <div class="detail-title">Checkouts</div>
         <div class="detail-sub">${packedCount} of ${state.items.length} ticked · ${state.basket.length} in basket</div>
       </div>
       <div class="detail-divider" aria-hidden="true"></div>
       <div class="detail-col">
         <div class="detail-label">NEXT STOP</div>
-        <div class="detail-value">Front Checkouts · Lanes 01–03</div>
+        <div class="detail-value">Front Lanes 01–03</div>
       </div>
       <div class="detail-col detail-col-look">
-        <div class="detail-label">FINISH TRIP</div>
-        <div class="detail-look-value">Push cart to checkout lanes &amp; press E</div>
+        <div class="detail-label">ACTION</div>
+        <div class="detail-look-value">Push cart &amp; press E</div>
       </div>
     `;
     return;
@@ -490,7 +490,7 @@ function renderDetailBanner() {
 }
 
 // =========================================================
-// PHYSICAL BASKET, SHELF BROWSING & CHECKOUT FLOW
+// PHYSICAL WIRE CART BASKET RENDERER, SHELF BROWSING & CHECKOUT
 // =========================================================
 
 function renderNearbyPrompt() {
@@ -515,23 +515,30 @@ function renderNearbyPrompt() {
 function renderBasketHUD() {
   els.hudBasketCount.textContent = String(state.basket.length);
   els.basketVisualItems.innerHTML = '';
-  for (const item of state.basket.slice(0, 7)) {
-    const token = document.createElement('div');
-    token.className = 'basket-mini-token';
-    token.style.background = item.color || '#355c47';
-    // Keep text contrast high on pale packages
-    if (item.color === '#eef2f5' || item.color === '#ebe2cc' || item.color === '#e8c93a' || item.color === '#efd341') {
-      token.style.color = '#1b2922';
-    }
-    token.textContent = item.name;
-    els.basketVisualItems.appendChild(token);
+
+  if (state.basket.length === 0) {
+    const hint = document.createElement('div');
+    hint.className = 'basket-empty-hint';
+    hint.textContent = 'Cart basket empty — push to an aisle & press E to pick items';
+    els.basketVisualItems.appendChild(hint);
+    return;
   }
-  if (state.basket.length > 7) {
-    const more = document.createElement('div');
-    more.className = 'basket-mini-token';
-    more.style.background = '#1d362a';
-    more.textContent = `+${state.basket.length - 7} more`;
-    els.basketVisualItems.appendChild(more);
+
+  // Render crisp illustrated physical grocery items sitting inside the wire basket!
+  for (const item of state.basket.slice(0, 10)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'basket-physical-item';
+    btn.setAttribute('aria-label', `${item.name} in cart basket — click to inspect`);
+    btn.innerHTML = `
+      <span class="basket-item-tooltip">${escapeHtml(item.name)}</span>
+      ${renderBasketItemArtwork(item)}
+    `;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openBasketModal();
+    });
+    els.basketVisualItems.appendChild(btn);
   }
 }
 
@@ -541,7 +548,7 @@ function openShelfModal(section) {
 
   els.shelfModalBadge.textContent = section.bayTag.toUpperCase();
   els.shelfModalTitle.textContent = section.title;
-  els.shelfModalSub.textContent = `${section.subtitle} — Click any item to put it in your cart basket.`;
+  els.shelfModalSub.textContent = `${section.subtitle} — Click any item to drop it into your cart.`;
 
   renderShelfTiers(section);
   els.shelfModal.hidden = false;
@@ -572,16 +579,14 @@ function renderShelfTiers(section) {
       card.type = 'button';
       card.className = `shelf-product-card${inBasket ? ' in-basket' : ''}`;
       card.innerHTML = `
-        <div class="product-pkg-preview" style="background:${prod.accent}55">
-          <div class="pkg-shape pkg-${prod.pkgType}" style="background:${prod.color}; color:${isLightHex(prod.color) ? '#1b2922' : '#ffffff'}; border: 1.5px solid ${prod.accent};">
-            ${escapeHtml(prod.name.slice(0, 3).toUpperCase())}
-          </div>
+        <div class="product-pkg-preview" style="background:${prod.accent}44">
+          ${renderBasketItemArtwork(prod)}
         </div>
         <div class="product-card-name">${escapeHtml(prod.name)}</div>
         <div class="product-card-cue">${escapeHtml(prod.visualCue)} · ${escapeHtml(prod.qty)}</div>
         <div class="product-card-foot">
           <span>$${prod.price.toFixed(2)}</span>
-          <span class="product-action-pill">${inBasket ? 'In basket ✓' : '+ Put in cart'}</span>
+          <span class="product-action-pill">${inBasket ? 'In cart ✓' : '+ Put in cart'}</span>
         </div>
       `;
 
@@ -617,7 +622,9 @@ function toggleBasketProduct(prod, section) {
       name: prod.name,
       qty: prod.qty,
       price: prod.price,
+      pkgType: prod.pkgType,
       color: prod.color,
+      accent: prod.accent,
       sectionTitle: section.title,
     });
     telemetry.log('basket_item_added', {
@@ -630,9 +637,9 @@ function toggleBasketProduct(prod, section) {
       state.packedIds.add(matchingListItem.id);
       renderGroceryList();
       renderMapAndDetail();
-      showToast(`Added ${prod.name} to basket & ticked on tablet!`);
+      showToast(`Dropped ${prod.name} into cart & ticked on tablet!`);
     } else {
-      showToast(`Put ${prod.name} in basket — tick it off on your cart screen`);
+      showToast(`Dropped ${prod.name} into cart — tick it off on your handlebar screen`);
     }
   }
 
@@ -651,7 +658,7 @@ function renderBasketModalBody() {
   if (state.basket.length === 0) {
     els.basketModalBody.innerHTML = `
       <div class="basket-empty">
-        Your wire basket is empty.<br />
+        Your shopping cart is empty.<br />
         Push your cart to an aisle or department and press <strong>E</strong> (or click the shelf) to pick up groceries.
       </div>
     `;
@@ -665,9 +672,14 @@ function renderBasketModalBody() {
     const row = document.createElement('div');
     row.className = 'basket-item-row';
     row.innerHTML = `
-      <div>
-        <strong>${escapeHtml(item.name)}</strong>
-        <div class="basket-item-meta">${escapeHtml(item.qty)} · Picked from ${escapeHtml(item.sectionTitle)} · $${item.price.toFixed(2)}</div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="transform:scale(0.72); width:46px; height:40px; display:flex; align-items:center; justify-content:center;">
+          ${renderBasketItemArtwork(item)}
+        </div>
+        <div>
+          <strong>${escapeHtml(item.name)}</strong>
+          <div class="basket-item-meta">${escapeHtml(item.qty)} · Picked from ${escapeHtml(item.sectionTitle)} · $${item.price.toFixed(2)}</div>
+        </div>
       </div>
       <button type="button" class="secondary-white-btn">Return to shelf</button>
     `;
@@ -683,14 +695,12 @@ function renderBasketModalBody() {
 
   const foot = document.createElement('div');
   foot.className = 'basket-item-row';
-  foot.innerHTML = `<strong>Estimated basket total (${state.basket.length} items)</strong><strong>$${total.toFixed(2)}</strong>`;
+  foot.innerHTML = `<strong>Estimated cart total (${state.basket.length} items)</strong><strong>$${total.toFixed(2)}</strong>`;
   els.basketModalBody.appendChild(foot);
 }
 
 function openCheckoutModal() {
   const summary = telemetry.getSummary();
-
-  // Compare physical basket against the user's grocery list
   const matched = [];
   const missed = [];
   const usedBasketKeys = new Set();
@@ -755,7 +765,7 @@ function openCheckoutModal() {
             (m) => `
           <li>
             <span>✓ <strong>${escapeHtml(m.listItem.name)}</strong> (${escapeHtml(m.basketItem.qty)})</span>
-            <span class="tag-ok">${m.ticked ? 'In basket & ticked' : 'In basket (not ticked)'} · $${m.basketItem.price.toFixed(2)}</span>
+            <span class="tag-ok">${m.ticked ? 'In cart & ticked' : 'In cart (not ticked)'} · $${m.basketItem.price.toFixed(2)}</span>
           </li>`
           )
           .join('')}
@@ -764,7 +774,7 @@ function openCheckoutModal() {
             (m) => `
           <li>
             <span>✕ <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.shortLocation)})</span>
-            <span class="tag-miss">Missing from basket</span>
+            <span class="tag-miss">Missing from cart</span>
           </li>`
           )
           .join('')}
@@ -831,7 +841,7 @@ function renderDemoControls() {
   els.toggleMapTeleport.checked = state.allowMapTeleport;
 
   const s = telemetry.getSummary();
-  els.telemetrySummary.textContent = `${s.distanceM}m pushed · ${s.shelvesOpened} shelves · ${state.basket.length} in basket · ${s.packs} ticked`;
+  els.telemetrySummary.textContent = `${s.distanceM}m pushed · ${s.shelvesOpened} shelves · ${state.basket.length} in cart · ${s.packs} ticked`;
 }
 
 function exportJSON() {
@@ -854,14 +864,6 @@ function downloadFile(filename, content, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-function isLightHex(hex) {
-  if (!hex || hex[0] !== '#') return false;
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 186;
-}
-
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -870,12 +872,23 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function updateCartRigMotion(speed = 0, turnVel = 0) {
+  if (Math.abs(speed) > 0.08) {
+    cartBobPhase += Math.abs(speed) * 0.045;
+  }
+  const bobY = Math.abs(speed) > 0.08 ? Math.sin(cartBobPhase) * 2.4 : 0;
+  const swayX = Math.max(-7, Math.min(7, -turnVel * 3.2));
+  els.simShell.style.setProperty('--cart-bob-y', `${bobY.toFixed(1)}px`);
+  els.simShell.style.setProperty('--cart-sway-x', `${swayX.toFixed(1)}px`);
+}
+
 function init3DEngine() {
   store3d = new Store3DEngine(els.canvas3d, {
     onPoseChange: (pose) => {
       state.cartPos = { x: pose.x, y: pose.y };
       state.cartYaw = pose.yaw;
       telemetry.setDistanceM(pose.distanceM);
+      updateCartRigMotion(pose.speed || 0, pose.turnVel || 0);
       if (mapRenderer) {
         mapRenderer.updateCartPose(state.cartPos, state.cartYaw);
       }
@@ -908,14 +921,12 @@ function bindEvents() {
   els.btnCloseBasket.addEventListener('click', closeAllModals);
   els.btnCloseCheckout.addEventListener('click', closeAllModals);
 
-  // Close modals when clicking dimmed backdrop
   for (const modal of [els.shelfModal, els.basketModal, els.checkoutModal]) {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeAllModals();
     });
   }
 
-  // On-screen steering pad press/hold handlers
   const activeSteer = { up: false, down: false, left: false, right: false };
   const updatePad = () => {
     const fwd = (activeSteer.up ? 1 : 0) - (activeSteer.down ? 1 : 0);
@@ -942,7 +953,6 @@ function bindEvents() {
     btn.addEventListener('pointercancel', release);
   });
 
-  // Custom item form in Review screen
   els.customItemForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = els.customItemInput.value.trim();
@@ -957,7 +967,6 @@ function bindEvents() {
     els.customItemInput.value = '';
   });
 
-  // Global keyboard shortcuts (E = interact/shelf, Tab = expand tablet, Esc = close modal)
   window.addEventListener('keydown', (e) => {
     if (document.activeElement?.tagName === 'INPUT') return;
 
@@ -984,7 +993,6 @@ function bindEvents() {
     }
   });
 
-  // Researcher test controls drawer
   els.controlsToggle.addEventListener('click', () => {
     const willOpen = els.controlsPanel.hidden;
     els.controlsPanel.hidden = !willOpen;

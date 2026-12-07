@@ -1032,6 +1032,8 @@ export class Store3DEngine {
       y: toMap(this.z),
       yaw: this.yaw,
       distanceM: this.totalDistanceM,
+      speed: this.speed,
+      turnVel: this.turnVel,
     };
   }
 
