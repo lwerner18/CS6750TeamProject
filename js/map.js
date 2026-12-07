@@ -3,7 +3,7 @@
 
 import {
   AISLES,
-  CHECKOUT_POS,
+  ENTRANCE_POS,
   MAP_VIEWBOX,
   ZONES,
 } from './data.js';
@@ -38,9 +38,8 @@ export class StoreMapRenderer {
     this.cartGroupEl = null;
     this.headingConeEl = null;
     this.youLabelEl = null;
-    this.checkoutTargetEl = null;
 
-    this.cartPos = { x: 140, y: 238 };
+    this.cartPos = { ...ENTRANCE_POS };
     this.cartYaw = 0;
     this.allowMapTeleport = false;
     this.currentRenderState = null;
@@ -76,12 +75,12 @@ export class StoreMapRenderer {
       })
     );
 
-    // PRODUCE section
+    // PRODUCE section (P1, P2, P3)
     svg.appendChild(
-      el('text', { x: 22, y: 66, class: 'map-section-label' }, 'PRODUCE')
+      el('text', { x: 24, y: 61, class: 'map-section-label' }, 'PRODUCE')
     );
 
-    for (const zone of [ZONES.produceP1, ZONES.produceP2]) {
+    for (const zone of [ZONES.produceP1, ZONES.produceP2, ZONES.produceP3]) {
       const g = el('g', { class: 'map-zone-produce' });
       g.appendChild(
         el('rect', {
@@ -133,6 +132,31 @@ export class StoreMapRenderer {
       )
     );
 
+    // DELI & CAFE · C1
+    const deli = ZONES.deli;
+    svg.appendChild(
+      el('rect', {
+        x: deli.x,
+        y: deli.y,
+        width: deli.w,
+        height: deli.h,
+        rx: 10,
+        fill: '#E5E1D8',
+      })
+    );
+    svg.appendChild(
+      el(
+        'text',
+        {
+          x: deli.x + deli.w / 2,
+          y: deli.y + deli.h / 2 + 3.5,
+          'text-anchor': 'middle',
+          class: 'map-dept-label deli-label',
+        },
+        deli.label
+      )
+    );
+
     // DAIRY · D1
     const dairy = ZONES.dairy;
     svg.appendChild(
@@ -158,7 +182,7 @@ export class StoreMapRenderer {
       )
     );
 
-    // AISLES 01 - 06
+    // AISLES 01 - 09
     for (const aisle of AISLES) {
       const cx = aisle.x + aisle.w / 2;
 
@@ -167,7 +191,7 @@ export class StoreMapRenderer {
           'text',
           {
             x: cx,
-            y: aisle.y - 10,
+            y: aisle.y - 9,
             'text-anchor': 'middle',
             class: 'map-aisle-num',
           },
@@ -186,7 +210,7 @@ export class StoreMapRenderer {
         })
       );
 
-      // Subtle internal bay dividers matching Figma shelf grid
+      // Subtle internal bay dividers matching Figma shelf grid (6 bays per aisle)
       svg.appendChild(
         el('line', {
           x1: cx,
@@ -197,7 +221,7 @@ export class StoreMapRenderer {
           'stroke-width': 1.1,
         })
       );
-      for (const ratio of [0.27, 0.52, 0.77]) {
+      for (const ratio of [0.18, 0.34, 0.5, 0.66, 0.82]) {
         const ly = aisle.y + aisle.h * ratio;
         svg.appendChild(
           el('line', {
@@ -216,7 +240,7 @@ export class StoreMapRenderer {
           'text',
           {
             x: cx,
-            y: aisle.y + aisle.h + 17,
+            y: aisle.y + aisle.h + 16,
             'text-anchor': 'middle',
             class: 'map-aisle-name',
           },
@@ -225,37 +249,25 @@ export class StoreMapRenderer {
       );
     }
 
-    // ENTRANCE label
+    // ENTRANCE label & passive architectural front lanes
     svg.appendChild(
-      el('text', { x: 22, y: 258, class: 'map-section-label' }, 'ENTRANCE')
+      el('text', { x: 24, y: 326, class: 'map-section-label' }, 'ENTRANCE')
     );
 
-    // CHECKOUTS lanes + label
-    const checkoutGroup = el('g', { class: 'map-checkouts', 'data-role': 'checkouts' });
-    for (const lane of ZONES.checkouts) {
-      checkoutGroup.appendChild(
+    const frontGroup = el('g', { class: 'map-front-lanes', 'aria-hidden': 'true' });
+    for (const lane of ZONES.frontCounters) {
+      frontGroup.appendChild(
         el('rect', {
           x: lane.x,
           y: lane.y,
           width: lane.w,
           height: lane.h,
           rx: 5.5,
-          fill: '#D9DDD4',
-          class: 'checkout-lane-pill',
+          fill: '#E2E5DD',
         })
       );
     }
-    checkoutGroup.appendChild(
-      el('text', { x: 396, y: 257, class: 'map-section-label' }, 'CHECKOUTS')
-    );
-    checkoutGroup.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (this.callbacks.onCheckoutClick) {
-        this.callbacks.onCheckoutClick();
-      }
-    });
-    svg.appendChild(checkoutGroup);
-    this.checkoutTargetEl = checkoutGroup;
+    svg.appendChild(frontGroup);
 
     // Route path layer
     const routeLayer = el('g', { class: 'map-route-layer' });
@@ -382,15 +394,11 @@ export class StoreMapRenderer {
   }
 
   updateRoutePath(renderState) {
-    const { items, selectedId, routeToCheckout } = renderState;
+    const { items, selectedId } = renderState;
     const selectedItem = items.find((item) => item.id === selectedId);
-    if (routeToCheckout) {
-      const pts = findRoute(this.cartPos, CHECKOUT_POS, { x: CHECKOUT_POS.x, y: 247 });
-      this.routePathEl.setAttribute('d', pointsToRoundedSvgPath(pts, 9));
-      this.routePathEl.style.opacity = '1';
-    } else if (selectedItem) {
+    if (selectedItem) {
       const pts = findRoute(this.cartPos, selectedItem.accessPoint, selectedItem.pin);
-      this.routePathEl.setAttribute('d', pointsToRoundedSvgPath(pts, 9));
+      this.routePathEl.setAttribute('d', pointsToRoundedSvgPath(pts, 10));
       this.routePathEl.style.opacity = '1';
     } else {
       this.routePathEl.setAttribute('d', '');
@@ -414,7 +422,7 @@ export class StoreMapRenderer {
       this.headingConeEl.setAttribute('transform', `rotate(${deg.toFixed(1)})`);
     }
     if (this.youLabelEl) {
-      const labelOnLeft = this.cartPos.x > 575;
+      const labelOnLeft = this.cartPos.x > 700;
       this.youLabelEl.setAttribute('x', labelOnLeft ? '-16' : '16');
       this.youLabelEl.setAttribute('text-anchor', labelOnLeft ? 'end' : 'start');
     }
@@ -425,11 +433,7 @@ export class StoreMapRenderer {
 
   render(renderState) {
     this.currentRenderState = renderState;
-    const { items, selectedId, packedIds, cartPos, cartYaw = 0, routeToCheckout } = renderState;
-
-    if (this.checkoutTargetEl) {
-      this.checkoutTargetEl.classList.toggle('is-active', Boolean(routeToCheckout));
-    }
+    const { items, selectedId, packedIds, cartPos, cartYaw = 0 } = renderState;
 
     this.updateCartPose(cartPos, cartYaw);
 
@@ -443,7 +447,7 @@ export class StoreMapRenderer {
     });
 
     for (const { item, index } of indexed) {
-      const isSelected = !routeToCheckout && item.id === selectedId;
+      const isSelected = item.id === selectedId;
       const isPacked = packedIds.has(item.id);
 
       const g = el('g', {

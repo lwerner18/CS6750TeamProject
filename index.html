@@ -41,7 +41,7 @@
         </div>
       </div>
 
-      <!-- Contextual shelf / checkout proximity action prompt (floats just above the front basket rim) -->
+      <!-- Contextual item proximity action prompt (floats just above the handlebar cart map) -->
       <div id="nearby-prompt-wrap" class="nearby-prompt-wrap" hidden>
         <button type="button" id="btn-nearby-action" class="nearby-action-btn">
           <span id="nearby-action-icon" class="nearby-action-icon" aria-hidden="true">🛒</span>
@@ -449,28 +449,11 @@
         <div>
           <span class="modal-tag">CART 024 · WIRE BASKET</span>
           <h2 id="basket-modal-title" class="modal-title">Items in your shopping cart</h2>
-          <p class="modal-subtitle">Put unwanted items back on the shelf, or head to Checkouts when ready.</p>
+          <p class="modal-subtitle">Review items in your cart or remove anything you put back on the shelf.</p>
         </div>
         <button type="button" id="btn-close-basket" class="modal-close-btn">Close (Esc)</button>
       </div>
       <div id="basket-modal-body" class="basket-modal-body"></div>
-    </div>
-  </div>
-
-  <!-- =====================================================
-       CHECKOUT RECEIPT & USABILITY TRIP SUMMARY MODAL
-       ===================================================== -->
-  <div id="checkout-modal" class="sim-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title">
-    <div class="sim-modal checkout-modal-card">
-      <div class="sim-modal-header">
-        <div>
-          <span class="modal-tag">GREENWAY MARKET · LANE 01</span>
-          <h2 id="checkout-modal-title" class="modal-title">Checkout Receipt &amp; Trip Summary</h2>
-          <p class="modal-subtitle">Here's how your shopping trip went using aisle Smart Cart 024.</p>
-        </div>
-        <button type="button" id="btn-close-checkout" class="modal-close-btn">Keep shopping</button>
-      </div>
-      <div id="checkout-modal-body" class="checkout-modal-body"></div>
     </div>
   </div>
 

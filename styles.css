@@ -1264,11 +1264,10 @@ input {
 .map-zone-code { font-size: 12px; font-weight: 600; fill: #66735d; }
 .map-dept-label { font-size: 9.5px; font-weight: 600; letter-spacing: 0.07em; }
 .bakery-label { fill: #6e6559; }
+.deli-label { fill: #635f55; }
 .dairy-label { fill: #5c6d75; }
 .map-aisle-num { font-size: 10.5px; font-weight: 600; fill: #6f7872; }
 .map-aisle-name { font-size: 9.5px; font-weight: 500; fill: #8c958e; }
-.map-checkouts { cursor: pointer; }
-.map-checkouts.is-active .checkout-lane-pill { fill: var(--lime-accent); stroke: #8fa94f; stroke-width: 1; }
 .map-pin-group { cursor: pointer; outline: none; }
 .map-pin-num { font-size: 10.5px; font-weight: 700; pointer-events: none; }
 .cart-marker-letter { font-size: 10.5px; font-weight: 700; pointer-events: none; }

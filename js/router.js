@@ -29,7 +29,7 @@ export function snapToWalkway(point) {
     }
   }
 
-  return best || { x: 140, y: 238, segmentId: 'V0' };
+  return best || { x: 136, y: 294, segmentId: 'V0' };
 }
 
 function pointKey(p) {
