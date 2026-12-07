@@ -29,7 +29,7 @@ const state = {
   routeToCheckout: false,
   isScanning: false,
   nearbyInteraction: null,
-  autoTickOnPick: false,
+  autoTickOnPick: true,
   allowMapTeleport: false,
   preset: 'fresh',
 };
@@ -535,12 +535,15 @@ function addNearbyItemToCart(item) {
 
   if (state.autoTickOnPick) {
     state.packedIds.add(item.id);
-    const allPacked = state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
-    if (allPacked) {
+    telemetry.log('item_packed', { itemId: item.id, name: item.name, packedCount: state.packedIds.size, auto: true });
+
+    const nextUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
+    if (!nextUnpacked) {
       state.routeToCheckout = true;
       showToast(`Added ${item.name} — all items in cart! Head to Checkouts.`);
     } else {
-      showToast(`Added ${item.name} to cart & ticked on screen`);
+      state.selectedId = nextUnpacked.id;
+      showToast(`Added ${item.name} to cart — next up: ${nextUnpacked.name}`);
     }
     renderGroceryList();
     renderMapAndDetail();
@@ -621,9 +624,15 @@ function renderBasketModalBody() {
     `;
     row.querySelector('button').addEventListener('click', () => {
       state.basket = state.basket.filter((b) => b.key !== item.key);
+      if (state.autoTickOnPick) {
+        state.packedIds.delete(item.key);
+        state.routeToCheckout = false;
+      }
       telemetry.log('basket_item_removed', { name: item.name, source: 'basket_modal' });
       renderBasketHUD();
       renderBasketModalBody();
+      renderGroceryList();
+      renderMapAndDetail();
       store3d?.refreshNearby();
       renderDemoControls();
     });
