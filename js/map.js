@@ -32,6 +32,7 @@ export class StoreMapRenderer {
     this.container = container;
     this.callbacks = callbacks;
     this.svg = null;
+    this.routePreviewEl = null;
     this.routePathEl = null;
     this.pinsLayer = null;
     this.cartLayer = null;
@@ -269,17 +270,27 @@ export class StoreMapRenderer {
     }
     svg.appendChild(frontGroup);
 
-    // Route path layer
+    // Route path layer (subtle upcoming trip preview + bold active next-stop leg)
     const routeLayer = el('g', { class: 'map-route-layer' });
+    this.routePreviewEl = el('path', {
+      class: 'map-route-preview',
+      fill: 'none',
+      stroke: 'rgba(122, 154, 62, 0.44)',
+      'stroke-width': 2.2,
+      'stroke-dasharray': '3 5',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    });
     this.routePathEl = el('path', {
       class: 'map-route-path',
       fill: 'none',
-      stroke: '#8FA94F',
-      'stroke-width': 2.5,
+      stroke: '#7A9A3E',
+      'stroke-width': 2.7,
       'stroke-dasharray': '4.5 5',
       'stroke-linecap': 'round',
       'stroke-linejoin': 'round',
     });
+    routeLayer.appendChild(this.routePreviewEl);
     routeLayer.appendChild(this.routePathEl);
     svg.appendChild(routeLayer);
 
@@ -393,6 +404,36 @@ export class StoreMapRenderer {
     this.svg?.classList.toggle('is-teleport-enabled', this.allowMapTeleport);
   }
 
+  updatePreviewRoute(renderState) {
+    if (!this.routePreviewEl) return;
+    const { items, selectedId, packedIds } = renderState;
+    const remaining = items.filter((item) => !packedIds.has(item.id));
+    if (remaining.length < 2) {
+      this.routePreviewEl.setAttribute('d', '');
+      this.routePreviewEl.style.opacity = '0';
+      return;
+    }
+
+    // Start preview chain from the selected item (or first remaining stop) forward through the optimized order
+    const selIdx = remaining.findIndex((item) => item.id === selectedId);
+    const chain = selIdx >= 0 ? remaining.slice(selIdx) : remaining;
+    if (chain.length < 2) {
+      this.routePreviewEl.setAttribute('d', '');
+      this.routePreviewEl.style.opacity = '0';
+      return;
+    }
+
+    const segments = [];
+    for (let i = 0; i < chain.length - 1; i++) {
+      const leg = findRoute(chain[i].accessPoint, chain[i + 1].accessPoint);
+      const d = pointsToRoundedSvgPath(leg, 9);
+      if (d) segments.push(d);
+    }
+
+    this.routePreviewEl.setAttribute('d', segments.join(' '));
+    this.routePreviewEl.style.opacity = '1';
+  }
+
   updateRoutePath(renderState) {
     const { items, selectedId } = renderState;
     const selectedItem = items.find((item) => item.id === selectedId);
@@ -435,6 +476,7 @@ export class StoreMapRenderer {
     this.currentRenderState = renderState;
     const { items, selectedId, packedIds, cartPos, cartYaw = 0 } = renderState;
 
+    this.updatePreviewRoute(renderState);
     this.updateCartPose(cartPos, cartYaw);
 
     // Render item pins (selected item rendered last so it stays on top)

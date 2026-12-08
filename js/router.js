@@ -256,3 +256,195 @@ export function pathLengthPx(points) {
   }
   return total;
 }
+
+// Compute exact shortest walkway distances between an array of points in one graph build
+function computeDistanceMatrix(points) {
+  const snapped = points.map((p) => snapToWalkway(p));
+  const { nodes, adj } = buildWalkwayGraph(snapped);
+  const keys = snapped.map((p) => pointKey(p));
+  const n = points.length;
+  const matrix = Array.from({ length: n }, () => new Float64Array(n));
+
+  for (let i = 0; i < n; i++) {
+    const startKey = keys[i];
+    const distances = new Map();
+    const visited = new Set();
+    for (const key of nodes.keys()) {
+      distances.set(key, Infinity);
+    }
+    distances.set(startKey, 0);
+
+    while (visited.size < nodes.size) {
+      let curr = null;
+      let best = Infinity;
+      for (const [k, d] of distances.entries()) {
+        if (!visited.has(k) && d < best) {
+          best = d;
+          curr = k;
+        }
+      }
+      if (!curr) break;
+      visited.add(curr);
+      const base = distances.get(curr);
+      for (const edge of adj.get(curr) || []) {
+        const alt = base + edge.weight;
+        if (alt < distances.get(edge.to)) {
+          distances.set(edge.to, alt);
+        }
+      }
+    }
+
+    for (let j = 0; j < n; j++) {
+      matrix[i][j] = distances.get(keys[j]) ?? Infinity;
+    }
+  }
+
+  return matrix;
+}
+
+// Natural store-flow tie-breaker score (clockwise sweep: Produce South->North, then West->East)
+function storeFlowRank(item) {
+  const x = item.accessPoint?.x ?? 0;
+  const y = item.accessPoint?.y ?? 0;
+  // Items on the west Produce boulevard flow bottom-to-top (smaller rank near entrance)
+  if (x <= 150) {
+    return (400 - y) * 0.001;
+  }
+  // Rest of store flows West->East cleanly
+  return (500 + x) * 0.001;
+}
+
+// Order grocery items into the shortest logical no-backtracking path through the store
+// Uses exact Held-Karp open-TSP DP for <= 13 items, and Nearest-Neighbor + 2-opt for larger lists
+export function optimizeShoppingOrder(items, startPos) {
+  if (!items || items.length <= 1) return items ? [...items] : [];
+
+  const n = items.length;
+  const pts = [startPos, ...items.map((item) => item.accessPoint)];
+  const mat = computeDistanceMatrix(pts);
+
+  // Subtle clockwise tie-break so equal-length paths sweep cleanly West->East
+  const flowRanks = items.map(storeFlowRank);
+
+  if (n <= 13) {
+    const size = 1 << n;
+    const INF = 1e15;
+    const dp = Array.from({ length: size }, () => new Float64Array(n).fill(INF));
+    const parent = Array.from({ length: size }, () => new Int8Array(n).fill(-1));
+
+    for (let i = 0; i < n; i++) {
+      dp[1 << i][i] = mat[0][i + 1] + flowRanks[i] * 0.01;
+    }
+
+    for (let mask = 1; mask < size; mask++) {
+      for (let last = 0; last < n; last++) {
+        if (!(mask & (1 << last))) continue;
+        const currCost = dp[mask][last];
+        if (currCost >= INF) continue;
+
+        for (let next = 0; next < n; next++) {
+          if (mask & (1 << next)) continue;
+          const nextMask = mask | (1 << next);
+          // Slight tie-break favoring progressive store flow
+          const tieBreak = flowRanks[next] < flowRanks[last] ? 0.05 : 0;
+          const nextCost = currCost + mat[last + 1][next + 1] + tieBreak;
+          if (nextCost < dp[nextMask][next]) {
+            dp[nextMask][next] = nextCost;
+            parent[nextMask][next] = last;
+          }
+        }
+      }
+    }
+
+    const fullMask = size - 1;
+    let bestLast = 0;
+    let bestCost = INF;
+    for (let i = 0; i < n; i++) {
+      if (dp[fullMask][i] < bestCost) {
+        bestCost = dp[fullMask][i];
+        bestLast = i;
+      }
+    }
+
+    const order = [];
+    let mask = fullMask;
+    let curr = bestLast;
+    while (curr !== -1) {
+      order.push(items[curr]);
+      const prev = parent[mask][curr];
+      mask ^= 1 << curr;
+      curr = prev;
+    }
+    order.reverse();
+    return order;
+  }
+
+  // Fallback for > 13 items: Nearest Neighbor + 2-opt refinement
+  const remaining = new Set(Array.from({ length: n }, (_, i) => i));
+  const tour = [];
+  let prevIdx = 0; // 0 = startPos in distance matrix
+
+  while (remaining.size > 0) {
+    let bestIdx = -1;
+    let bestD = Infinity;
+    for (const idx of remaining) {
+      const d = mat[prevIdx][idx + 1] + flowRanks[idx] * 0.01;
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = idx;
+      }
+    }
+    tour.push(bestIdx);
+    remaining.delete(bestIdx);
+    prevIdx = bestIdx + 1;
+  }
+
+  const tourCost = (arr) => {
+    let total = mat[0][arr[0] + 1];
+    for (let i = 0; i < arr.length - 1; i++) {
+      total += mat[arr[i] + 1][arr[i + 1] + 1];
+    }
+    return total;
+  };
+
+  let improved = true;
+  while (improved) {
+    improved = false;
+    let bestCost = tourCost(tour);
+    for (let i = 0; i < tour.length - 1; i++) {
+      for (let j = i + 1; j < tour.length; j++) {
+        const candidate = [
+          ...tour.slice(0, i),
+          ...tour.slice(i, j + 1).reverse(),
+          ...tour.slice(j + 1),
+        ];
+        const c = tourCost(candidate);
+        if (c + 0.5 < bestCost) {
+          tour.splice(0, tour.length, ...candidate);
+          bestCost = c;
+          improved = true;
+        }
+      }
+    }
+  }
+
+  return tour.map((idx) => items[idx]);
+}
+
+// Find the closest candidate item along store walkways from a given cart position
+export function findClosestItem(items, fromPos) {
+  if (!items || items.length === 0) return null;
+  if (items.length === 1) return items[0];
+  const pts = [fromPos, ...items.map((item) => item.accessPoint)];
+  const mat = computeDistanceMatrix(pts);
+  let bestItem = items[0];
+  let bestDist = Infinity;
+  for (let i = 0; i < items.length; i++) {
+    const d = mat[0][i + 1];
+    if (d < bestDist) {
+      bestDist = d;
+      bestItem = items[i];
+    }
+  }
+  return bestItem;
+}

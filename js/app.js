@@ -12,6 +12,7 @@ import {
   getCatalogItem,
 } from './data.js';
 import { StoreMapRenderer } from './map.js';
+import { findClosestItem, optimizeShoppingOrder } from './router.js';
 import { Store3DEngine } from './store3d.js';
 import { SessionTelemetry } from './telemetry.js';
 
@@ -20,7 +21,8 @@ const telemetry = new SessionTelemetry();
 const state = {
   view: 'scan', // 'scan' | 'review' | 'map'
   tabletFocused: true,
-  items: [],
+  paperItems: [], // Original handwritten list order shown on Scan list
+  items: [],      // Route-optimized store order shown on Review & Store map
   selectedId: null,
   packedIds: new Set(),
   basket: [],
@@ -123,6 +125,15 @@ function toBasketEntry(item) {
   };
 }
 
+// Keep already-picked items cleanly at top and optimize all remaining stops into a zero-backtracking route
+function reoptimizeRemainingItems(anchorPos = null) {
+  const packed = state.items.filter((i) => state.packedIds.has(i.id));
+  const unpacked = state.items.filter((i) => !state.packedIds.has(i.id));
+  const startPos = anchorPos || (packed.length > 0 ? state.cartPos : ENTRANCE_POS);
+  const optimizedUnpacked = optimizeShoppingOrder(unpacked, startPos);
+  state.items = [...packed, ...optimizedUnpacked];
+}
+
 function loadPreset(presetName, { logReset = true } = {}) {
   state.preset = presetName;
   state.isScanning = false;
@@ -131,23 +142,30 @@ function loadPreset(presetName, { logReset = true } = {}) {
   closeAllModals();
 
   if (presetName === 'midshop') {
-    state.items = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
-    state.packedIds.add('bananas');
+    const rawItems = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
+    state.paperItems = rawItems;
+    state.items = optimizeShoppingOrder(rawItems, ENTRANCE_POS);
+    // First two logical stops along Produce Blvd (1. Avocados, 2. Bananas) are already in cart
     state.packedIds.add('avocados');
+    state.packedIds.add('bananas');
     state.basket.push(
-      toBasketEntry(getCatalogItem('bananas')),
-      toBasketEntry(getCatalogItem('avocados'))
+      toBasketEntry(getCatalogItem('avocados')),
+      toBasketEntry(getCatalogItem('bananas'))
     );
     state.selectedId = 'sourdough';
     state.view = 'map';
     state.tabletFocused = false;
   } else if (presetName === 'large') {
-    state.items = LARGE_TRIP_IDS.map((id) => ({ ...getCatalogItem(id) }));
+    const rawItems = LARGE_TRIP_IDS.map((id) => ({ ...getCatalogItem(id) }));
+    state.paperItems = rawItems;
+    state.items = optimizeShoppingOrder(rawItems, ENTRANCE_POS);
     state.selectedId = state.items[0].id;
     state.view = 'scan';
     state.tabletFocused = true;
   } else {
-    state.items = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
+    const rawItems = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
+    state.paperItems = rawItems;
+    state.items = optimizeShoppingOrder(rawItems, ENTRANCE_POS);
     state.selectedId = state.items[0].id;
     state.view = 'scan';
     state.tabletFocused = true;
@@ -155,6 +173,10 @@ function loadPreset(presetName, { logReset = true } = {}) {
 
   if (store3d) {
     store3d.resetToEntrance();
+    if (presetName === 'midshop') {
+      // Position cart just past Produce P1, heading naturally toward Bakery B1
+      store3d.setMapPosition(136, 118, 0.24);
+    }
     const pose = store3d.getMapPose();
     state.cartPos = { x: pose.x, y: pose.y };
     state.cartYaw = pose.yaw;
@@ -224,7 +246,8 @@ function renderVisibleScreen() {
 
 function renderPaperList() {
   els.paperList.innerHTML = '';
-  for (const item of state.items.slice(0, 8)) {
+  const source = state.paperItems.length > 0 ? state.paperItems : state.items;
+  for (const item of source.slice(0, 8)) {
     const li = document.createElement('li');
     li.className = 'paper-list-row';
     li.innerHTML = `
@@ -300,7 +323,14 @@ function renderReviewScreen() {
 function addItemToList(item) {
   if (state.items.some((i) => i.id === item.id)) return;
   state.items.push(item);
-  if (!state.selectedId) state.selectedId = item.id;
+  reoptimizeRemainingItems();
+  const firstUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
+  if (!state.selectedId || state.packedIds.has(state.selectedId)) {
+    state.selectedId = firstUnpacked?.id || state.items[0]?.id || null;
+  } else if (state.packedIds.size === 0) {
+    // Before shopping begins, always target the first stop along the newly optimized route
+    state.selectedId = state.items[0]?.id || null;
+  }
   telemetry.log('list_item_added', { itemId: item.id, name: item.name, location: item.shortLocation });
   store3d?.refreshNearby();
   renderAll();
@@ -310,7 +340,11 @@ function removeItemFromList(itemId) {
   const removed = state.items.find((i) => i.id === itemId);
   state.items = state.items.filter((i) => i.id !== itemId);
   state.packedIds.delete(itemId);
-  if (state.selectedId === itemId) state.selectedId = state.items[0]?.id || null;
+  reoptimizeRemainingItems();
+  if (state.selectedId === itemId) {
+    const nextUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
+    state.selectedId = nextUnpacked?.id || state.items[0]?.id || null;
+  }
   if (removed) telemetry.log('list_item_removed', { itemId, name: removed.name });
   store3d?.refreshNearby();
   renderAll();
@@ -389,9 +423,14 @@ function togglePackItem(itemId) {
     telemetry.log('item_unpacked', { itemId, name: item.name, packedCount: state.packedIds.size });
   }
 
-  const allPacked = state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
-  if (allPacked) {
+  const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
+  if (remainingUnpacked.length === 0) {
+    state.selectedId = null;
     showToast('All items on your list are in the cart!');
+  } else if (willPack && state.selectedId === itemId) {
+    state.selectedId = remainingUnpacked[0].id;
+  } else if (!willPack && !state.selectedId) {
+    state.selectedId = itemId;
   }
 
   renderGroceryList();
@@ -513,13 +552,18 @@ function addNearbyItemToCart(item) {
     state.packedIds.add(item.id);
     telemetry.log('item_packed', { itemId: item.id, name: item.name, packedCount: state.packedIds.size, auto: true });
 
-    const nextUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
-    if (!nextUnpacked) {
+    const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
+    if (remainingUnpacked.length === 0) {
       state.selectedId = null;
       showToast(`Added ${item.name} — all items on your list are in the cart!`);
     } else {
-      state.selectedId = nextUnpacked.id;
-      showToast(`Added ${item.name} to cart — next up: ${nextUnpacked.name}`);
+      // Pick the next logical stop along the optimized route (or nearest remaining stop if picked out of order)
+      const pickedInRouteOrder = state.selectedId === item.id;
+      const nextStop = pickedInRouteOrder
+        ? remainingUnpacked[0]
+        : findClosestItem(remainingUnpacked, state.cartPos);
+      state.selectedId = nextStop.id;
+      showToast(`Added ${item.name} to cart — next up: ${nextStop.name}`);
     }
     renderGroceryList();
     renderMapAndDetail();
