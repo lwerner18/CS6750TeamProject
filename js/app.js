@@ -2,7 +2,7 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208';
 import {
   CATALOG,
   DEFAULT_SAMPLE_IDS,
@@ -10,11 +10,11 @@ import {
   LARGE_TRIP_IDS,
   createCustomItem,
   getCatalogItem,
-} from './data.js';
-import { StoreMapRenderer } from './map.js';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js';
-import { Store3DEngine } from './store3d.js';
-import { SessionTelemetry } from './telemetry.js';
+} from './data.js?v=20261208';
+import { StoreMapRenderer } from './map.js?v=20261208';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208';
+import { Store3DEngine } from './store3d.js?v=20261208';
+import { SessionTelemetry } from './telemetry.js?v=20261208';
 
 const telemetry = new SessionTelemetry();
 
@@ -34,6 +34,43 @@ const state = {
   allowMapTeleport: false,
   preset: 'fresh',
 };
+
+// Self-heal if browser served a cached older index.html without #trip-complete-modal
+function ensureTripCompleteModal() {
+  if (document.getElementById('trip-complete-modal')) return;
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = `
+    <div id="trip-complete-modal" class="sim-modal-backdrop trip-complete-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="trip-complete-title">
+      <div class="sim-modal trip-complete-card">
+        <div class="trip-complete-hero">
+          <div class="trip-complete-check" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="28" height="28">
+              <path d="M6.5 14.8l5.1 5.1 10-10.8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <span class="modal-tag">GREENWAY MARKET · TRIP COMPLETE</span>
+          <h2 id="trip-complete-title" class="trip-complete-title">All items collected!</h2>
+          <p id="trip-complete-sub" class="trip-complete-sub">Every item on your list is in Smart Cart 024.</p>
+        </div>
+        <div class="trip-complete-body">
+          <div id="trip-complete-basket" class="trip-complete-basket" aria-hidden="true"></div>
+          <div class="trip-complete-stats">
+            <div class="trip-stat"><div class="trip-stat-label">Items grabbed</div><div id="stat-items-grabbed" class="trip-stat-val">0 / 0</div></div>
+            <div class="trip-stat"><div class="trip-stat-label">Distance</div><div id="stat-distance" class="trip-stat-val">0 m</div></div>
+            <div class="trip-stat"><div class="trip-stat-label">Trip time</div><div id="stat-elapsed" class="trip-stat-val">0:00</div></div>
+          </div>
+          <div class="trip-complete-actions">
+            <button type="button" id="btn-restart-sim" class="primary-lime-btn"><span>Restart simulation</span><span aria-hidden="true">→</span></button>
+            <button type="button" id="btn-shop-again-same" class="secondary-white-btn">Shop same list again</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrapper.firstElementChild);
+}
+
+ensureTripCompleteModal();
 
 const els = {
   simShell: document.getElementById('sim-shell'),
