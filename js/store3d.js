@@ -1,7 +1,7 @@
 // Zero-dependency WebGL 3D First-Person Supermarket Engine for Greenway Market
 // Maps 1:1 to the 780x350 floorplan coordinates in js/data.js (12 map units = 1 meter -> 65m x 29.2m store)
 
-import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js?v=20261208';
+import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js?v=20261208b';
 
 const MAP_SCALE = 12; // 12 floorplan units = 1.0 meter
 const STORE_W = MAP_VIEWBOX.width / MAP_SCALE;  // 65.0m
@@ -1636,17 +1636,17 @@ export class Store3DEngine {
     fwdInput = Math.max(-1, Math.min(1, fwdInput));
     turnInput = Math.max(-1, Math.min(1, turnInput));
 
-    // Fast, crisp shopping-cart speed & agile cornering across the 65m store (Shift boosts even faster)
-    const boost = this.keys.has('shift') ? 1.35 : 1.0;
-    const maxSpeedForward = 4.4 * boost; // m/s
-    const maxSpeedReverse = 2.7 * boost; // m/s
-    const maxTurn = 2.25;                // rad/s
+    // Balanced, smooth shopping-cart speed & agile cornering across the 65m store (Shift boosts faster)
+    const boost = this.keys.has('shift') ? 1.3 : 1.0;
+    const maxSpeedForward = 3.55 * boost; // m/s
+    const maxSpeedReverse = 2.2 * boost;  // m/s
+    const maxTurn = 2.0;                  // rad/s
 
     const targetSpeed = fwdInput >= 0 ? fwdInput * maxSpeedForward : fwdInput * maxSpeedReverse;
     const targetTurn = turnInput * maxTurn;
 
-    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 12.0);
-    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 14.0);
+    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 10.5);
+    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 12.5);
 
     let moved = false;
     if (Math.abs(this.turnVel) > 0.002) {
