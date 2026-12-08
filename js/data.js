@@ -308,8 +308,8 @@ export const CATALOG = [
     pkgType: 'tub',
     color: '#d9c29c',
     accent: '#785a3a',
-    pin: { x: 422, y: 74 },
-    accessPoint: { x: 422, y: 78 },
+    pin: { x: 408, y: 74 },
+    accessPoint: { x: 408, y: 78 },
   },
   {
     id: 'free-range-eggs',

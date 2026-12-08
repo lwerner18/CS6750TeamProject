@@ -763,10 +763,10 @@ function escapeHtml(str) {
 
 function updateCartRigMotion(speed = 0, turnVel = 0) {
   if (Math.abs(speed) > 0.08) {
-    cartBobPhase += Math.abs(speed) * 0.045;
+    cartBobPhase += Math.min(Math.abs(speed), 4.6) * 0.035;
   }
-  const bobY = Math.abs(speed) > 0.08 ? Math.sin(cartBobPhase) * 2.4 : 0;
-  const swayX = Math.max(-7, Math.min(7, -turnVel * 3.2));
+  const bobY = Math.abs(speed) > 0.08 ? Math.sin(cartBobPhase) * 2.0 : 0;
+  const swayX = Math.max(-6, Math.min(6, -turnVel * 2.6));
   els.simShell.style.setProperty('--cart-bob-y', `${bobY.toFixed(1)}px`);
   els.simShell.style.setProperty('--cart-sway-x', `${swayX.toFixed(1)}px`);
 }

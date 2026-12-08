@@ -1469,7 +1469,7 @@ export class Store3DEngine {
     window.addEventListener('keydown', (e) => {
       if (document.activeElement?.tagName === 'INPUT') return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      if (['w', 'a', 's', 'd', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (this.active) {
           this.keys.add(k);
         }
@@ -1499,7 +1499,7 @@ export class Store3DEngine {
       const dx = e.clientX - this.lastPointerX;
       if (Math.abs(dx) > 3) this.pointerMoved = true;
       this.lastPointerX = e.clientX;
-      this.yaw -= dx * 0.0046;
+      this.yaw -= dx * 0.0052;
       this.notifyPose();
     });
 
@@ -1636,16 +1636,17 @@ export class Store3DEngine {
     fwdInput = Math.max(-1, Math.min(1, fwdInput));
     turnInput = Math.max(-1, Math.min(1, turnInput));
 
-    // Brisk, responsive shopping-cart speed & agile cornering
-    const maxSpeedForward = 2.85; // m/s
-    const maxSpeedReverse = 1.75; // m/s
-    const maxTurn = 1.85;         // rad/s
+    // Fast, crisp shopping-cart speed & agile cornering across the 65m store (Shift boosts even faster)
+    const boost = this.keys.has('shift') ? 1.35 : 1.0;
+    const maxSpeedForward = 4.4 * boost; // m/s
+    const maxSpeedReverse = 2.7 * boost; // m/s
+    const maxTurn = 2.25;                // rad/s
 
     const targetSpeed = fwdInput >= 0 ? fwdInput * maxSpeedForward : fwdInput * maxSpeedReverse;
     const targetTurn = turnInput * maxTurn;
 
-    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 9.5);
-    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 11.5);
+    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 12.0);
+    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 14.0);
 
     let moved = false;
     if (Math.abs(this.turnVel) > 0.002) {

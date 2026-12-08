@@ -13,7 +13,7 @@ const DIR_NONE = 4;
 // Realistic shopping-cart movement friction (in map px; 12 px = 1 meter)
 // Discourages awkward 180-degree U-turns inside narrow aisles while still allowing quick exits near aisle ends
 const TURN_90_PENALTY = 10;    // subtle preference for fewer zig-zags (~0.8m)
-const UTURN_180_PENALTY = 155; // strongly prefers smooth forward cross-aisle / serpentine flow over 180-degree cart U-turns
+const UTURN_180_PENALTY = 145; // prefers smooth cross-aisle / serpentine flow without ridiculous multi-aisle detours
 
 function dist(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -335,13 +335,34 @@ export function pathLengthPx(points) {
   return total;
 }
 
-// Precompute direction-aware transition table:
-// cost[fromIdx][fromDir][toIdx][toDir] = shortest turn-aware cost starting at fromIdx facing fromDir and arriving at toIdx facing toDir
-function computeDirectedCostTensor(points) {
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-6) return dist(p, a);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function popcount32(x) {
+  let c = 0;
+  let v = x >>> 0;
+  while (v) {
+    v &= v - 1;
+    c++;
+  }
+  return c;
+}
+
+// Precompute direction-aware transition table + passed-item bitmasks:
+// cost[fromIdx][fromDir][toIdx][toDir] = shortest turn-aware cost
+// passed[fromIdx][fromDir][toIdx][toDir] = bitmask of item indices (0..n-1) passed within 16px along that path
+function computeDirectedCostTensor(points, trackPassedItems = false) {
   const snapped = points.map((p) => snapToWalkway(p));
   const { nodes, adj } = buildWalkwayGraph(snapped);
   const keys = snapped.map((p) => pointKey(p));
   const m = points.length;
+  const itemCount = Math.min(m - 1, 31);
   const INF = 1e12;
 
   // tensor[fromIdx][fromDir (0..4)][toIdx][toDir (0..3)]
@@ -351,11 +372,19 @@ function computeDirectedCostTensor(points) {
     )
   );
 
+  const passed = trackPassedItems
+    ? Array.from({ length: m }, () =>
+        Array.from({ length: 5 }, () =>
+          Array.from({ length: m }, () => new Uint32Array(4))
+        )
+      )
+    : null;
+
   for (let i = 0; i < m; i++) {
     // Only need DIR_NONE for startPos (i === 0) plus actual 4 cardinal dirs
     const dirsToRun = i === 0 ? [DIR_N, DIR_E, DIR_S, DIR_W, DIR_NONE] : [DIR_N, DIR_E, DIR_S, DIR_W];
     for (const d of dirsToRun) {
-      const { distMap, stateId } = runDirectedDijkstra(nodes, adj, keys[i], d);
+      const { distMap, prevMap, stateId } = runDirectedDijkstra(nodes, adj, keys[i], d);
       for (let j = 0; j < m; j++) {
         if (i === j) continue;
         if (keys[i] === keys[j]) {
@@ -365,56 +394,117 @@ function computeDirectedCostTensor(points) {
           continue;
         }
         for (let arrDir = 0; arrDir < 4; arrDir++) {
-          const c = distMap.get(stateId(keys[j], arrDir));
+          const endState = stateId(keys[j], arrDir);
+          const c = distMap.get(endState);
           if (c !== undefined && c < tensor[i][d][j][arrDir]) {
             tensor[i][d][j][arrDir] = c;
+
+            if (passed) {
+              // Reconstruct walkway polyline and record any other item points passed within 16px
+              const poly = [];
+              let trace = endState;
+              while (trace) {
+                const k = trace.slice(0, trace.lastIndexOf('|'));
+                const nd = nodes.get(k);
+                if (nd) poly.push(nd);
+                trace = prevMap.get(trace);
+              }
+              let mask = 0;
+              for (let itemIdx = 0; itemIdx < itemCount; itemIdx++) {
+                const ptIdx = itemIdx + 1;
+                if (ptIdx === i || ptIdx === j) continue;
+                const targetPt = points[ptIdx];
+                for (let s = 0; s < poly.length - 1; s++) {
+                  if (distToSegment(targetPt, poly[s], poly[s + 1]) < 16) {
+                    mask |= 1 << itemIdx;
+                    break;
+                  }
+                }
+              }
+              passed[i][d][j][arrDir] = mask;
+            }
           }
         }
       }
     }
   }
 
-  return tensor;
+  return { tensor, passed };
 }
 
-// Natural West->East supermarket sweep tie-breaker (tiny weight, only breaks near-ties)
-function storeSweepScore(item) {
-  const x = item.accessPoint?.x ?? 0;
-  const y = item.accessPoint?.y ?? 0;
-  if (x <= 150) {
-    return (400 - y) * 0.002;
+// Natural monotonic forward-progress coordinate along Greenway Market
+// Produce Blvd (x <= 150) flows South->North (P3 -> P2 -> P1); rest of store flows strictly West->East
+function storeProgress(point, reverseEastToWest = false) {
+  const x = point?.x ?? 0;
+  const y = point?.y ?? 0;
+  if (!reverseEastToWest) {
+    if (x <= 150) {
+      return 310 - y; // P3(244)=66 < P2(175)=135 < P1(103)=207 < Apples(84)=226
+    }
+    return 260 + x;   // B1(204)=464 < A01(218)=478 < ... < A09(754)=1014
   }
-  return (500 + x) * 0.002;
+  // If shopper wandered to the far East side and is sweeping back West
+  return 1000 - x;
 }
 
-// Globally optimal zero-backtracking serpentine shopping route optimizer!
-// Tracks both visited stops AND aisle travel direction (N/E/S/W) so the shopper flows smoothly
-// down one aisle and up the next (S-curve) with zero unnecessary 180-degree cart U-turns.
+// Compute penalty for backtracking against the store sweep direction
+function backtrackPenalty(fromItem, toItem, reverseEastToWest = false) {
+  const pFrom = storeProgress(fromItem.accessPoint, reverseEastToWest);
+  const pTo = storeProgress(toItem.accessPoint, reverseEastToWest);
+  const delta = pFrom - pTo;
+  // Allow items within the same aisle column (same x, e.g., Aisle 01N & 01S) to flow either N->S or S->N freely
+  const sameVerticalAisle =
+    Math.abs(fromItem.accessPoint.x - toItem.accessPoint.x) < 8 && fromItem.accessPoint.x > 150;
+  if (sameVerticalAisle || delta <= 6) return 0;
+  // Strong penalty so the shopper NEVER walks past items/aisles and doubles back West!
+  return 340 + delta * 4.5;
+}
+
+// Globally optimal zero-backtracking, zero-passed-item shopping route optimizer!
+// Enforces a monotonic store sweep (Produce South->North, then strictly West->East across aisles/back wall)
+// AND penalizes any leg whose actual walkway path drives past an unvisited item on the list.
 export function optimizeShoppingOrder(items, startPos, startDir = DIR_N) {
   if (!items || items.length <= 1) return items ? [...items] : [];
 
   const n = items.length;
   const pts = [startPos, ...items.map((item) => item.accessPoint)];
-  const tensor = computeDirectedCostTensor(pts);
-  const sweep = items.map(storeSweepScore);
+  const { tensor, passed } = computeDirectedCostTensor(pts, n <= 12);
   const INF = 1e12;
+  const PASS_UNVISITED_PENALTY = 1400;
 
-  // Exact Direction-Aware Held-Karp DP for up to 12 items (~2-18ms in JS!)
+  // Determine sweep direction: normally West->East from Entrance; only East->West if cart is far East of all remaining items
+  const avgItemX = items.reduce((s, it) => s + it.accessPoint.x, 0) / n;
+  const reverseEastToWest = startPos.x > 460 && startPos.x > avgItemX + 80;
+  const startProg = storeProgress(startPos, reverseEastToWest);
+
+  // Exact Direction-Aware + Zero-Backtrack + Zero-Passed-Item Held-Karp DP for up to 12 items (~8-25ms)
   if (n <= 12) {
     const numMasks = 1 << n;
+    const allMask = numMasks - 1;
     const statesPerMask = n * 4;
     const dp = new Float64Array(numMasks * statesPerMask).fill(INF);
     const parentStop = new Int8Array(numMasks * statesPerMask).fill(-1);
     const parentDir = new Int8Array(numMasks * statesPerMask).fill(-1);
 
-    // Base cases: startPos (facing startDir) -> item i arriving facing arrDir
+    // Base cases: startPos (facing startDir) -> first item i
     for (let i = 0; i < n; i++) {
       const mask = 1 << i;
+      const itemProg = storeProgress(items[i].accessPoint, reverseEastToWest);
+      const skipAheadBias = Math.max(0, itemProg - startProg) * 0.08;
+      // Match the exact arrival direction findRoute() will choose for this leg
+      let bestDir = -1;
+      let bestCost = INF;
       for (let arrDir = 0; arrDir < 4; arrDir++) {
         const c = tensor[0][startDir][i + 1][arrDir];
-        if (c < INF) {
-          dp[mask * statesPerMask + i * 4 + arrDir] = c + sweep[i] * 0.05;
+        if (c < bestCost) {
+          bestCost = c;
+          bestDir = arrDir;
         }
+      }
+      if (bestDir !== -1) {
+        const skippedCount = popcount32(passed[0][startDir][i + 1][bestDir] & (allMask ^ mask));
+        dp[mask * statesPerMask + i * 4 + bestDir] =
+          bestCost + skipAheadBias + skippedCount * PASS_UNVISITED_PENALTY;
       }
     }
 
@@ -429,22 +519,34 @@ export function optimizeShoppingOrder(items, startPos, startDir = DIR_N) {
           if (currCost >= INF) continue;
 
           const fromRow = tensor[last + 1][lastDir];
+          const passRow = passed[last + 1][lastDir];
           for (let next = 0; next < n; next++) {
             if (mask & (1 << next)) continue;
             const nextMask = mask | (1 << next);
+            const unvisitedAfter = allMask ^ nextMask;
             const nextBase = nextMask * statesPerMask + next * 4;
             const costsToNext = fromRow[next + 1];
-            const sweepTie = sweep[next] < sweep[last] ? 0.15 : 0;
+            const passMasksToNext = passRow[next + 1];
+            const btPenalty = backtrackPenalty(items[last], items[next], reverseEastToWest);
 
+            // Use the exact arrival direction findRoute(last, next, null, lastDir) takes at runtime
+            let bestDir = -1;
+            let bestStep = INF;
             for (let nextDir = 0; nextDir < 4; nextDir++) {
               const stepCost = costsToNext[nextDir];
-              if (stepCost >= INF) continue;
-              const cand = currCost + stepCost + sweepTie;
-              if (cand < dp[nextBase + nextDir]) {
-                dp[nextBase + nextDir] = cand;
-                parentStop[nextBase + nextDir] = last;
-                parentDir[nextBase + nextDir] = lastDir;
+              if (stepCost < bestStep) {
+                bestStep = stepCost;
+                bestDir = nextDir;
               }
+            }
+            if (bestDir === -1) continue;
+
+            const skippedCount = popcount32(passMasksToNext[bestDir] & unvisitedAfter);
+            const cand = currCost + bestStep + btPenalty + skippedCount * PASS_UNVISITED_PENALTY;
+            if (cand < dp[nextBase + bestDir]) {
+              dp[nextBase + bestDir] = cand;
+              parentStop[nextBase + bestDir] = last;
+              parentDir[nextBase + bestDir] = lastDir;
             }
           }
         }
@@ -483,12 +585,34 @@ export function optimizeShoppingOrder(items, startPos, startDir = DIR_N) {
     return order;
   }
 
-  // Fallback for > 12 items: Direction-aware greedy nearest-neighbor + 2-opt local refinement
-  const evalSequence = (seq) => {
-    let currNode = 0;
-    let currDir = startDir;
-    let total = 0;
-    for (const idx of seq) {
+  // For > 12 items: group strictly by monotonic sweep column, ordering items within each column cleanly by arrival side!
+  const sortedIndices = Array.from({ length: n }, (_, i) => i).sort((a, b) => {
+    const pa = storeProgress(items[a].accessPoint, reverseEastToWest);
+    const pb = storeProgress(items[b].accessPoint, reverseEastToWest);
+    if (Math.abs(pa - pb) > 6) return pa - pb;
+    return items[a].accessPoint.y - items[b].accessPoint.y;
+  });
+
+  // Refine ordering within same-aisle vertical pairs (same x > 150) using direction-aware cost
+  const tour = [];
+  let i = 0;
+  let currNode = 0;
+  let currDir = startDir;
+  while (i < sortedIndices.length) {
+    const group = [sortedIndices[i]];
+    const gx = items[sortedIndices[i]].accessPoint.x;
+    while (
+      i + 1 < sortedIndices.length &&
+      gx > 150 &&
+      Math.abs(items[sortedIndices[i + 1]].accessPoint.x - gx) < 8
+    ) {
+      i++;
+      group.push(sortedIndices[i]);
+    }
+    i++;
+
+    if (group.length === 1) {
+      const idx = group[0];
       let bestD = 0;
       let bestC = INF;
       for (let d = 0; d < 4; d++) {
@@ -498,56 +622,32 @@ export function optimizeShoppingOrder(items, startPos, startDir = DIR_N) {
           bestD = d;
         }
       }
-      total += bestC;
+      tour.push(idx);
       currNode = idx + 1;
       currDir = bestD;
-    }
-    return total;
-  };
-
-  const remaining = new Set(Array.from({ length: n }, (_, i) => i));
-  const tour = [];
-  let currNode = 0;
-  let currDir = startDir;
-
-  while (remaining.size > 0) {
-    let bestIdx = -1;
-    let bestDir = 0;
-    let bestCost = INF;
-    for (const idx of remaining) {
-      for (let d = 0; d < 4; d++) {
-        const c = tensor[currNode][currDir][idx + 1][d] + sweep[idx] * 0.05;
-        if (c < bestCost) {
-          bestCost = c;
-          bestIdx = idx;
-          bestDir = d;
+    } else {
+      // Compare North->South vs South->North through this vertical aisle
+      const asc = [...group].sort((a, b) => items[a].accessPoint.y - items[b].accessPoint.y);
+      const desc = [...asc].reverse();
+      const scoreOrder = (seq) => {
+        let cn = currNode, cd = currDir, total = 0;
+        for (const idx of seq) {
+          let bd = 0, bc = INF;
+          for (let d = 0; d < 4; d++) {
+            const c = tensor[cn][cd][idx + 1][d];
+            if (c < bc) { bc = c; bd = d; }
+          }
+          total += bc; cn = idx + 1; cd = bd;
         }
-      }
-    }
-    tour.push(bestIdx);
-    remaining.delete(bestIdx);
-    currNode = bestIdx + 1;
-    currDir = bestDir;
-  }
-
-  let improved = true;
-  while (improved) {
-    improved = false;
-    let bestCost = evalSequence(tour);
-    for (let i = 0; i < tour.length - 1; i++) {
-      for (let j = i + 1; j < tour.length; j++) {
-        const candidate = [
-          ...tour.slice(0, i),
-          ...tour.slice(i, j + 1).reverse(),
-          ...tour.slice(j + 1),
-        ];
-        const c = evalSequence(candidate);
-        if (c + 0.5 < bestCost) {
-          tour.splice(0, tour.length, ...candidate);
-          bestCost = c;
-          improved = true;
-        }
-      }
+        return { total, cn, cd };
+      };
+      const rAsc = scoreOrder(asc);
+      const rDesc = scoreOrder(desc);
+      const chosen = rAsc.total <= rDesc.total ? asc : desc;
+      const res = rAsc.total <= rDesc.total ? rAsc : rDesc;
+      tour.push(...chosen);
+      currNode = res.cn;
+      currDir = res.cd;
     }
   }
 
@@ -559,7 +659,7 @@ export function findClosestItem(items, fromPos, fromDir = DIR_NONE) {
   if (!items || items.length === 0) return null;
   if (items.length === 1) return items[0];
   const pts = [fromPos, ...items.map((item) => item.accessPoint)];
-  const tensor = computeDirectedCostTensor(pts);
+  const { tensor } = computeDirectedCostTensor(pts, false);
   let bestItem = items[0];
   let bestCost = Infinity;
   for (let i = 0; i < items.length; i++) {
