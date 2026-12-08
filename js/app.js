@@ -2,7 +2,7 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208b';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208c';
 import {
   CATALOG,
   DEFAULT_SAMPLE_IDS,
@@ -10,11 +10,11 @@ import {
   LARGE_TRIP_IDS,
   createCustomItem,
   getCatalogItem,
-} from './data.js?v=20261208b';
-import { StoreMapRenderer } from './map.js?v=20261208b';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208b';
-import { Store3DEngine } from './store3d.js?v=20261208b';
-import { SessionTelemetry } from './telemetry.js?v=20261208b';
+} from './data.js?v=20261208c';
+import { StoreMapRenderer } from './map.js?v=20261208c';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208c';
+import { Store3DEngine } from './store3d.js?v=20261208c';
+import { SessionTelemetry } from './telemetry.js?v=20261208c';
 
 const telemetry = new SessionTelemetry();
 
@@ -85,6 +85,13 @@ const els = {
   nearbySub: document.getElementById('nearby-action-sub'),
   btnToggleFocus: document.getElementById('btn-toggle-focus'),
   tabletFocusLabel: document.getElementById('tablet-focus-label'),
+  cartStage: document.getElementById('cart-stage'),
+  handlebarMiniTablet: document.getElementById('handlebar-mini-tablet'),
+  miniProgressCount: document.getElementById('mini-progress-count'),
+  miniStopBadge: document.getElementById('mini-stop-badge'),
+  miniStopName: document.getElementById('mini-stop-name'),
+  miniStopLoc: document.getElementById('mini-stop-loc'),
+  miniProgressFill: document.getElementById('mini-progress-fill'),
   // Tablet chrome & views
   stepScan: document.getElementById('step-scan'),
   stepMap: document.getElementById('step-map'),
@@ -283,8 +290,8 @@ function renderLayoutPosture() {
   const showToggle = state.view === 'map';
   els.btnToggleFocus.hidden = !showToggle;
   els.tabletFocusLabel.textContent = state.tabletFocused
-    ? '⤡ Back to cart'
-    : '⤢ Zoom tablet';
+    ? '⤡ Back to split view'
+    : '⤢ Fullscreen';
 }
 
 function renderTopSteps() {
@@ -539,6 +546,40 @@ function getMapRenderState() {
   };
 }
 
+function renderHandlebarMiniTablet() {
+  if (!els.miniProgressCount || !els.miniStopBadge || !els.miniStopName || !els.miniStopLoc) return;
+
+  const total = state.items.length;
+  const packed = state.items.filter((i) => state.packedIds.has(i.id)).length;
+  els.miniProgressCount.textContent = `${packed}/${total}`;
+
+  if (els.miniProgressFill) {
+    const pct = total > 0 ? Math.round((packed / total) * 100) : 0;
+    els.miniProgressFill.style.width = `${pct}%`;
+  }
+
+  if (total > 0 && packed === total) {
+    els.miniStopBadge.textContent = '✓';
+    els.miniStopName.textContent = 'All items collected';
+    els.miniStopLoc.textContent = 'Trip complete';
+    return;
+  }
+
+  const idx = state.items.findIndex((i) => i.id === state.selectedId);
+  const item = idx >= 0 ? state.items[idx] : state.items.find((i) => !state.packedIds.has(i.id)) || state.items[0];
+  if (!item) {
+    els.miniStopBadge.textContent = '–';
+    els.miniStopName.textContent = 'No items';
+    els.miniStopLoc.textContent = 'Add items';
+    return;
+  }
+
+  const displayIdx = state.items.findIndex((i) => i.id === item.id);
+  els.miniStopBadge.textContent = String(displayIdx >= 0 ? displayIdx + 1 : 1);
+  els.miniStopName.textContent = item.name;
+  els.miniStopLoc.textContent = item.shortLocation;
+}
+
 function renderMapAndDetail() {
   if (!mapRenderer) {
     mapRenderer = new StoreMapRenderer(els.mapContainer, {
@@ -557,6 +598,7 @@ function renderMapAndDetail() {
   mapRenderer.setTeleportEnabled(state.allowMapTeleport);
   mapRenderer.render(getMapRenderState());
   renderDetailBanner();
+  renderHandlebarMiniTablet();
 }
 
 function renderDetailBanner() {
@@ -944,6 +986,14 @@ function bindEvents() {
 
   els.btnToggleFocus.addEventListener('click', () => setTabletFocused(!state.tabletFocused));
   els.btnNearbyAction.addEventListener('click', () => triggerNearbyInteraction());
+
+  els.handlebarMiniTablet?.addEventListener('click', () => {
+    if (!els.cartStage) return;
+    els.cartStage.classList.remove('is-linked-pulse');
+    void els.cartStage.offsetWidth;
+    els.cartStage.classList.add('is-linked-pulse');
+    showToast('Enlarged cart handlebar screen is shown on the right for readability');
+  });
 
   els.btnCloseBasket.addEventListener('click', closeAllModals);
   els.basketModal.addEventListener('click', (e) => {

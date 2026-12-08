@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261208b" />
+  <link rel="stylesheet" href="styles.css?v=20261208c" />
 </head>
 <body>
   <main id="sim-shell" class="sim-shell is-tablet-focused">
@@ -146,6 +146,45 @@
         <!-- Physical Grocery Items Visibly Resting in the Left & Right Wire Basket Wings -->
         <div id="basket-visual-items" class="basket-visual-items" aria-label="Groceries inside your shopping cart"></div>
 
+        <!-- Realistic-scale physical tablet mounted on the cart handlebar (live mirror of enlarged screen at right) -->
+        <button
+          type="button"
+          id="handlebar-mini-tablet"
+          class="handlebar-mini-tablet"
+          title="Physical handlebar screen — enlarged on the right for readability"
+          aria-label="Physical handlebar tablet — enlarged on the right for prototype readability"
+        >
+          <span class="mini-callout-pill" aria-hidden="true">
+            <span class="mini-callout-dot"></span>
+            Enlarged on right →
+          </span>
+          <span class="mini-bezel">
+            <span class="mini-camera" aria-hidden="true"></span>
+            <span class="mini-screen">
+              <span class="mini-screen-top">
+                <span class="mini-store-dot"></span>
+                <span class="mini-store-title">Greenway Market</span>
+                <span id="mini-progress-count" class="mini-progress-count">0/6</span>
+              </span>
+              <span class="mini-stop-card">
+                <span id="mini-stop-badge" class="mini-stop-badge">1</span>
+                <span class="mini-stop-copy">
+                  <strong id="mini-stop-name">Avocados</strong>
+                  <span id="mini-stop-loc">Produce P2</span>
+                </span>
+              </span>
+              <span class="mini-progress-track">
+                <span id="mini-progress-fill" class="mini-progress-fill"></span>
+              </span>
+            </span>
+            <span class="mini-bezel-foot" aria-hidden="true">
+              <span>aisle</span>
+              <span>CART 024</span>
+            </span>
+          </span>
+          <span class="mini-mount-neck" aria-hidden="true"></span>
+        </button>
+
         <!-- Dark Forest-Green Shopping Cart Handlebar (integrated right across bottom!) -->
         <div class="cart-handlebar-bar" aria-hidden="true">
           <div class="handlebar-grip grip-left"></div>
@@ -158,16 +197,25 @@
     </section>
 
     <!-- =====================================================
-         MOUNTED "aisle" SMART CART 024 TABLET
-         Compact & bolted onto the handlebar while shopping;
-         expands cleanly for Scan list, Review, or Tab zoom!
+         ENLARGED "aisle" SMART CART 024 TABLET (PROTOTYPE SIDE PANEL)
+         Lives side-by-side while walking for crisp readability,
+         with a clear prototype label linking it to the handlebar screen!
          ===================================================== -->
     <section id="cart-stage" class="cart-stage" aria-label="aisle Smart Cart 024 tablet">
-      <!-- Handlebar zoom toggle pill (visible in Store Map mode) -->
-      <button type="button" id="btn-toggle-focus" class="tablet-focus-toggle" hidden>
-        <span id="tablet-focus-label">⤢ Zoom tablet</span>
-        <span class="focus-kbd">Tab</span>
-      </button>
+      <!-- Prototype framing header (visible in side-by-side shopping mode) -->
+      <div id="prototype-panel-banner" class="prototype-panel-banner">
+        <div class="prototype-banner-left">
+          <span class="prototype-banner-badge">PROTOTYPE VIEW</span>
+          <div class="prototype-banner-copy">
+            <strong>Enlarged cart handlebar screen</strong>
+            <span>Shown larger here for readability — mounted on the cart handle at left in real life.</span>
+          </div>
+        </div>
+        <button type="button" id="btn-toggle-focus" class="tablet-focus-toggle" hidden>
+          <span id="tablet-focus-label">⤢ Fullscreen</span>
+          <span class="focus-kbd">Tab</span>
+        </button>
+      </div>
 
       <!-- Physical Smart Cart Mounted Tablet Bezel -->
       <div class="tablet-bezel">
@@ -559,6 +607,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261208b"></script>
+  <script type="module" src="js/app.js?v=20261208c"></script>
 </body>
 </html>

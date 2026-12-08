@@ -43,7 +43,10 @@ input {
 }
 
 /* =========================================================
-   FULL-SCREEN 100VW × 100VH FIRST-PERSON 3D STORE SHELL
+   FULL-SCREEN 100VW × 100VH SHELL
+   Side-by-side split view while shopping:
+   Left = First-person 3D Greenway Market + realistic small handlebar tablet
+   Right = Enlarged prototype Smart Cart 024 screen for readability
    ========================================================= */
 
 .sim-shell {
@@ -54,7 +57,12 @@ input {
   background: #dfe4da;
 }
 
-/* Full-bleed 3D Greenway Market fills 100% of screen at all times */
+.sim-shell:not(.is-tablet-focused) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(470px, 43vw, 596px);
+}
+
+/* 3D Greenway Market fills full left split pane while shopping, or 100% backdrop when tablet is fullscreen */
 .store-3d-viewport {
   position: absolute;
   inset: 0;
@@ -62,6 +70,11 @@ input {
   height: 100%;
   overflow: hidden;
   z-index: 1;
+}
+
+.sim-shell:not(.is-tablet-focused) .store-3d-viewport {
+  position: relative;
+  inset: auto;
 }
 
 .store-3d-canvas {
@@ -224,11 +237,11 @@ input {
   border-color: var(--lime-accent);
 }
 
-/* Proximity shelf/checkout button hovers cleanly just above the handlebar cart map */
+/* Proximity shelf button hovers cleanly above the wire cart basket */
 .nearby-prompt-wrap {
   position: absolute;
   left: 50%;
-  bottom: min(276px, 34vh);
+  bottom: min(214px, 27vh);
   transform: translateX(-50%);
   z-index: 24;
   transition: opacity 180ms ease;
@@ -314,8 +327,8 @@ input {
   left: 50%;
   bottom: 0;
   transform: translateX(-50%) translate3d(var(--cart-sway-x, 0px), var(--cart-bob-y, 0px), 0);
-  width: min(1100px, 96vw);
-  height: min(206px, 24.5vh);
+  width: min(860px, 98%);
+  height: min(198px, 24vh);
   pointer-events: none;
   z-index: 10;
   display: flex;
@@ -337,13 +350,13 @@ input {
   filter: drop-shadow(0 5px 12px rgba(15, 25, 19, 0.18));
 }
 
-/* Groceries sit visibly inside the open left & right wire basket pockets flanking the tablet */
+/* Groceries sit visibly inside the open left & right wire basket pockets flanking the handlebar tablet */
 .basket-visual-items {
   position: absolute;
   left: 50%;
   bottom: 34px;
   transform: translateX(-50%);
-  width: min(980px, 88vw);
+  width: min(760px, 88%);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -352,7 +365,7 @@ input {
 }
 
 .basket-wing {
-  width: min(176px, 16vw);
+  width: min(220px, 32%);
   min-height: 48px;
   display: flex;
   align-items: flex-end;
@@ -363,18 +376,216 @@ input {
 
 .basket-wing-left {
   justify-content: flex-end;
-  padding-right: 12px;
+  padding-right: 10px;
 }
 
 .basket-wing-right {
   justify-content: flex-start;
-  padding-left: 12px;
+  padding-left: 10px;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 720px) {
   .basket-visual-items {
     display: none;
   }
+}
+
+/* =========================================================
+   REALISTIC PHYSICAL HANDLEBAR MINI-TABLET (LIVE ANCHOR)
+   Shows where the Smart Cart screen actually lives on the cart
+   ========================================================= */
+
+.handlebar-mini-tablet {
+  position: relative;
+  z-index: 16;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin-bottom: -4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 160ms ease;
+}
+
+.handlebar-mini-tablet:hover {
+  transform: translateY(-2px);
+}
+
+.mini-callout-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(24, 41, 32, 0.88);
+  backdrop-filter: blur(8px);
+  color: #edf4ef;
+  border: 1px solid rgba(211, 238, 120, 0.38);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  margin-bottom: 5px;
+  box-shadow: 0 5px 14px rgba(12, 22, 16, 0.28);
+  white-space: nowrap;
+}
+
+.mini-callout-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime-accent);
+  box-shadow: 0 0 0 2px rgba(211, 238, 120, 0.28);
+}
+
+.mini-bezel {
+  width: 184px;
+  background: linear-gradient(165deg, #272d2a 0%, #151a17 100%);
+  border: 1px solid #353e3a;
+  border-radius: 10px;
+  padding: 4px 5px 0;
+  box-shadow:
+    0 10px 22px rgba(10, 20, 15, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+
+.mini-camera {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #0c100e;
+  margin: 0 auto 3px;
+}
+
+.mini-screen {
+  background: var(--bg-canvas);
+  border-radius: 6px;
+  padding: 5px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.mini-screen-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 7.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.mini-store-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--forest-dark);
+  flex-shrink: 0;
+}
+
+.mini-store-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-progress-count {
+  background: var(--sage-selected);
+  color: var(--forest-dark);
+  font-size: 7.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
+.mini-stop-card {
+  background: var(--forest-dark);
+  color: #ffffff;
+  border-radius: 5px;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-stop-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--lime-accent);
+  color: var(--forest-dark);
+  font-size: 8.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mini-stop-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.mini-stop-copy strong {
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-stop-copy span {
+  font-size: 7.5px;
+  color: #b4c8bb;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-progress-track {
+  height: 3px;
+  border-radius: 999px;
+  background: #e1e5dd;
+  overflow: hidden;
+}
+
+.mini-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--forest-dark);
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
+
+.mini-bezel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 3px;
+  font-size: 6.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #7c857f;
+}
+
+.mini-mount-neck {
+  width: 34px;
+  height: 7px;
+  background: linear-gradient(180deg, #4b5251 0%, #7d8584 100%);
+  border-radius: 0 0 3px 3px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
 }
 
 .basket-physical-item {
@@ -492,41 +703,101 @@ input {
 }
 
 /* =========================================================
-   INTEGRATED HANDLEBAR TABLET (COMPACT ON HANDLEBAR vs FOCUSED)
+   ENLARGED PROTOTYPE TABLET PANEL (RIGHT SPLIT PANE vs FULLSCREEN)
    ========================================================= */
 
-/* Default driving mode: crisp hero smart-cart map mounted cleanly on the low handlebar */
+/* Side-by-side shopping mode: crisp studio panel holding the full-size readable Smart Cart screen */
 .cart-stage {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%) translate3d(var(--cart-sway-x, 0px), var(--cart-bob-y, 0px), 0);
-  width: min(632px, 59vw);
-  z-index: 18;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #e3e8e0;
+  border-left: 1px solid #ced6ca;
+  padding: 12px 16px 14px;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
+  gap: 10px;
   pointer-events: auto;
-  will-change: transform;
+  overflow: hidden;
+}
+
+.cart-stage.is-linked-pulse .tablet-bezel {
+  animation: linkedScreenPulse 680ms ease;
+}
+
+@keyframes linkedScreenPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(211, 238, 120, 0.85), 0 14px 32px rgba(10, 20, 15, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(211, 238, 120, 0.32), 0 16px 36px rgba(10, 20, 15, 0.28);
+  }
+  100% {
+    box-shadow: 0 14px 32px rgba(10, 20, 15, 0.24);
+  }
+}
+
+.prototype-panel-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #d5ddd0;
+  border-radius: 12px;
+  padding: 8px 10px 8px 12px;
+  flex-shrink: 0;
+}
+
+.prototype-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.prototype-banner-badge {
+  background: var(--forest-dark);
+  color: var(--lime-accent);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.prototype-banner-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.prototype-banner-copy strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.prototype-banner-copy span {
+  font-size: 10.5px;
+  color: var(--text-secondary);
 }
 
 .tablet-mount-neck {
-  width: 52px;
-  height: 6px;
-  background: linear-gradient(180deg, #4b5251 0%, #7d8584 100%);
-  border-radius: 0 0 4px 4px;
-  margin-top: -1px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+  display: none;
 }
 
-/* Focused full-tablet overlay (Scan list, Review, or Tab zoom) */
+/* Focused full-tablet overlay (Scan list, Review, or Tab fullscreen zoom) */
 .sim-shell.is-tablet-focused .cart-stage {
+  position: absolute;
   inset: 0;
-  left: 0;
-  bottom: 0;
-  transform: none;
-  width: 100%;
-  height: 100%;
+  border-left: none;
+  align-items: center;
   justify-content: center;
   background: rgba(235, 238, 232, 0.56);
   backdrop-filter: blur(2px);
@@ -534,33 +805,38 @@ input {
   z-index: 30;
 }
 
-.sim-shell.is-tablet-focused .tablet-mount-neck {
+.sim-shell.is-tablet-focused .prototype-panel-banner {
+  position: absolute;
+  top: 16px;
+  right: 22px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.sim-shell.is-tablet-focused .prototype-banner-left {
   display: none;
 }
 
 .tablet-focus-toggle {
-  position: absolute;
-  top: -13px;
-  right: 14px;
-  z-index: 22;
   appearance: none;
   border: 1px solid #355747;
   background: var(--forest-dark);
   color: #ffffff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 6px 10px;
   border-radius: 999px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 6px 14px rgba(14, 24, 18, 0.28);
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(14, 24, 18, 0.16);
 }
 
 .sim-shell.is-tablet-focused .tablet-focus-toggle {
-  top: 18px;
-  right: 24px;
   font-size: 12px;
   padding: 6px 13px;
 }
@@ -581,16 +857,21 @@ input {
 .tablet-bezel {
   width: 100%;
   background: linear-gradient(165deg, #272d2a 0%, #171c19 100%);
-  border-radius: 16px;
-  padding: 7px 8px 0;
+  border-radius: 20px;
+  padding: 10px 11px 0;
   box-shadow:
-    0 14px 32px rgba(10, 20, 15, 0.38),
+    0 14px 32px rgba(10, 20, 15, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   border: 1px solid #323a36;
   position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .sim-shell.is-tablet-focused .tablet-bezel {
+  flex: 0 1 auto;
   max-width: 960px;
   border-radius: 26px;
   padding: 14px 15px 0;
@@ -600,32 +881,28 @@ input {
 }
 
 .tablet-camera-dot {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #0e1210;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  margin: 0 auto 5px;
+  margin: 0 auto 6px;
+  flex-shrink: 0;
 }
 
 .sim-shell.is-tablet-focused .tablet-camera-dot {
-  width: 5px;
-  height: 5px;
   margin-bottom: 8px;
 }
 
 .tablet-screen {
   background: var(--bg-canvas);
-  border-radius: 9px;
+  border-radius: 12px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-
-/* Crisp hero cart-map screen right on the low-profile handlebar while pushing cart */
-.sim-shell:not(.is-tablet-focused) .tablet-screen {
-  height: 222px;
 }
 
 /* Full comfortable size when focused (Scan / Review / Zoomed) */
@@ -639,8 +916,9 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 10px 5px;
+  padding: 5px 12px 7px;
   user-select: none;
+  flex-shrink: 0;
 }
 
 .sim-shell.is-tablet-focused .bezel-bottom-bar {
@@ -648,7 +926,7 @@ input {
 }
 
 .bezel-brand {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: #8b948e;
@@ -659,7 +937,7 @@ input {
 }
 
 .bezel-model {
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 500;
   letter-spacing: 0.09em;
   color: #747d77;
@@ -831,12 +1109,13 @@ input {
 }
 
 /* =========================================================
-   COMPACT HANDLEBAR-MOUNTED TABLET OVERRIDES (DRIVING MODE)
-   Makes the 512×196 screen ultra-crisp, readable & uncluttered!
+   SIDE-BY-SIDE SPLIT-PANE TABLET OVERRIDES (DRIVING MODE)
+   Stacks full-width Store Map above spacious Grocery List so
+   every aisle label, route pin, and list item is crystal-clear!
    ========================================================= */
 
 .sim-shell:not(.is-tablet-focused) .screen-header {
-  padding: 3px 10px;
+  padding: 8px 14px;
   grid-template-columns: auto 1fr;
 }
 
@@ -845,54 +1124,98 @@ input {
 }
 
 .sim-shell:not(.is-tablet-focused) .step-pill {
-  font-size: 9.5px;
-  padding: 3px 9px;
+  font-size: 11.5px;
+  padding: 5px 13px;
 }
 
 .sim-shell:not(.is-tablet-focused) .step-nav {
-  gap: 4px;
+  gap: 6px;
 }
 
 .sim-shell:not(.is-tablet-focused) .store-name {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .sim-shell:not(.is-tablet-focused) .store-branch {
-  display: none;
+  font-size: 10px;
 }
 
 .sim-shell:not(.is-tablet-focused) .screen-body {
-  padding: 5px 8px 5px;
+  padding: 8px 12px 10px;
 }
 
 .sim-shell:not(.is-tablet-focused) .view-top-bar {
-  display: none;
+  margin-bottom: 6px;
+}
+
+.sim-shell:not(.is-tablet-focused) .view-top-bar .screen-prompt {
+  font-size: 11px;
+}
+
+.sim-shell:not(.is-tablet-focused) .secondary-white-btn {
+  font-size: 11px;
+  padding: 4px 9px;
 }
 
 .sim-shell:not(.is-tablet-focused) .screen-footer {
+  padding: 5px 14px;
+  font-size: 10.5px;
+}
+
+.sim-shell:not(.is-tablet-focused) .footer-meta-label {
   display: none;
 }
 
 .sim-shell:not(.is-tablet-focused) .map-grid {
-  grid-template-columns: 184px 1fr;
-  gap: 7px;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sim-shell:not(.is-tablet-focused) .map-panel-card {
+  order: 1;
+  padding: 8px 11px 9px;
+  gap: 6px;
+  border-radius: 13px;
+}
+
+.sim-shell:not(.is-tablet-focused) .map-panel-header {
+  gap: 8px;
+}
+
+.sim-shell:not(.is-tablet-focused) .map-store-title {
+  font-size: 12.5px;
+}
+
+.sim-shell:not(.is-tablet-focused) .store-map-canvas {
+  flex: 0 0 auto;
+  aspect-ratio: 780 / 350;
+  width: 100%;
+  max-height: 27.5vh;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-list-card {
-  padding: 6px 7px;
-  border-radius: 9px;
+  order: 2;
+  padding: 9px 11px 8px;
+  border-radius: 13px;
+  min-height: 0;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-card-header {
-  padding: 0 3px 4px;
+  padding: 0 4px 5px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .sim-shell:not(.is-tablet-focused) .card-title {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .sim-shell:not(.is-tablet-focused) .card-subtitle {
-  display: none;
+  margin: 0;
+  font-size: 10.5px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-list-items {
@@ -900,97 +1223,61 @@ input {
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-row {
-  padding: 3px 5px;
-  gap: 6px;
-  border-radius: 6px;
-}
-
-.sim-shell:not(.is-tablet-focused) .item-index-badge {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 8.8px;
+  padding: 5px 8px;
+  gap: 9px;
+  border-radius: 8px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-row-name {
-  font-size: 10px;
-  line-height: 1.25;
+  font-size: 12.5px;
 }
 
 .sim-shell:not(.is-tablet-focused) .grocery-row-meta {
-  display: none;
-}
-
-.sim-shell:not(.is-tablet-focused) .grocery-check-btn {
-  width: 15px;
-  height: 15px;
-  border-radius: 4px;
-}
-
-.sim-shell:not(.is-tablet-focused) .grocery-list-footer {
-  font-size: 9px;
-  margin-top: 3px;
-  padding: 4px 3px 0;
-}
-
-.sim-shell:not(.is-tablet-focused) .map-panel-card {
-  padding: 5px 7px;
-  gap: 5px;
-  border-radius: 9px;
-}
-
-.sim-shell:not(.is-tablet-focused) .map-panel-header {
-  display: none;
+  font-size: 10px;
 }
 
 .sim-shell:not(.is-tablet-focused) .item-detail-card {
-  padding: 4px 7px;
-  gap: 7px;
-  border-radius: 7px;
-  min-height: 36px;
+  padding: 8px 11px;
+  gap: 10px;
+  border-radius: 10px;
 }
 
 .sim-shell:not(.is-tablet-focused) .detail-badge {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  font-size: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 12.5px;
 }
 
 .sim-shell:not(.is-tablet-focused) .detail-primary {
-  min-width: 72px;
-  flex: 0.95;
+  flex: 1.15;
+  min-width: 100px;
 }
 
 .sim-shell:not(.is-tablet-focused) .detail-title {
-  font-size: 10px;
+  font-size: 13.5px;
 }
 
 .sim-shell:not(.is-tablet-focused) .detail-sub {
-  display: none;
+  font-size: 10px;
 }
 
 .sim-shell:not(.is-tablet-focused) .detail-col {
   flex: 1;
-  min-width: 82px;
+  min-width: 92px;
 }
 
 .sim-shell:not(.is-tablet-focused) .detail-col-look {
-  flex: 1.3;
-  min-width: 96px;
+  flex: 1.05;
+  min-width: 100px;
 }
 
-.sim-shell:not(.is-tablet-focused) .detail-label {
-  font-size: 7px;
+.sim-shell:not(.is-tablet-focused) .detail-value {
+  font-size: 11.5px;
 }
 
-.sim-shell:not(.is-tablet-focused) .detail-value,
 .sim-shell:not(.is-tablet-focused) .detail-look-value {
-  font-size: 8.8px;
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 11px;
 }
 
 /* =========================================================
@@ -1526,14 +1813,23 @@ input {
    UNOBTRUSIVE FLOATING TEST CONTROLS
    ========================================================= */
 
-.demo-controls-anchor { position: fixed; right: 14px; bottom: 52px; z-index: 70; }
+.demo-controls-anchor { position: fixed; right: 16px; bottom: 14px; z-index: 70; }
+body:has(.sim-shell:not(.is-tablet-focused)) .demo-controls-anchor {
+  top: 14px;
+  bottom: auto;
+  right: calc(clamp(470px, 43vw, 596px) + 16px);
+}
+body:has(.sim-shell:not(.is-tablet-focused)) .demo-controls-panel {
+  top: 38px;
+  bottom: auto;
+}
 .demo-controls-pill {
   appearance: none; border: 1px solid #d5dbd2; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px);
-  color: var(--text-primary); font-size: 11.5px; font-weight: 600; padding: 7px 12px; border-radius: 999px;
+  color: var(--text-primary); font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
   box-shadow: 0 6px 20px rgba(18, 28, 22, 0.14); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
 }
 .demo-controls-panel {
-  position: absolute; right: 0; bottom: 40px; width: 300px; background: #ffffff; border: 1px solid #dce1d9;
+  position: absolute; right: 0; bottom: 38px; width: 300px; background: #ffffff; border: 1px solid #dce1d9;
   border-radius: 14px; padding: 14px; box-shadow: 0 18px 40px rgba(18, 28, 22, 0.2); font-size: 12px;
 }
 .controls-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 13px; }
@@ -1550,10 +1846,18 @@ input {
 .ctrl-btn { flex: 1; appearance: none; border: 1px solid #dde1da; background: #f8f9f5; color: var(--text-primary); font-size: 11px; font-weight: 600; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
 .ctrl-btn:hover { background: #edf1e7; }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
+  .sim-shell:not(.is-tablet-focused) {
+    grid-template-columns: 1fr;
+    grid-template-rows: 46vh 54vh;
+  }
+  .sim-shell:not(.is-tablet-focused) .cart-stage {
+    border-left: none;
+    border-top: 1px solid #ced6ca;
+    padding: 8px 10px 10px;
+  }
   .hud-controls-hint { display: none; }
-  .cart-stage { width: 92vw; }
-  .map-grid, .scan-grid, .review-grid { grid-template-columns: 1fr; }
+  .scan-grid, .review-grid { grid-template-columns: 1fr; }
   .shelf-products-grid { grid-template-columns: repeat(2, 1fr); }
   .receipt-score-grid { grid-template-columns: repeat(2, 1fr); }
 }
