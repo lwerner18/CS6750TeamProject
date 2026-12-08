@@ -12,7 +12,7 @@ import {
   getCatalogItem,
 } from './data.js';
 import { StoreMapRenderer } from './map.js';
-import { findClosestItem, optimizeShoppingOrder } from './router.js';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js';
 import { Store3DEngine } from './store3d.js';
 import { SessionTelemetry } from './telemetry.js';
 
@@ -125,12 +125,18 @@ function toBasketEntry(item) {
   };
 }
 
-// Keep already-picked items cleanly at top and optimize all remaining stops into a zero-backtracking route
-function reoptimizeRemainingItems(anchorPos = null) {
+// Keep already-picked items cleanly at top and optimize all remaining stops into a zero-backtracking serpentine route
+function reoptimizeRemainingItems(anchorPos = null, anchorDir = null) {
   const packed = state.items.filter((i) => state.packedIds.has(i.id));
   const unpacked = state.items.filter((i) => !state.packedIds.has(i.id));
   const startPos = anchorPos || (packed.length > 0 ? state.cartPos : ENTRANCE_POS);
-  const optimizedUnpacked = optimizeShoppingOrder(unpacked, startPos);
+  const startDir =
+    anchorDir !== null
+      ? anchorDir
+      : packed.length > 0
+      ? yawToCardinalDir(state.cartYaw)
+      : 0; // Facing North from Entrance
+  const optimizedUnpacked = optimizeShoppingOrder(unpacked, startPos, startDir);
   state.items = [...packed, ...optimizedUnpacked];
 }
 
@@ -594,16 +600,18 @@ function addNearbyItemToCart(item) {
     state.packedIds.add(item.id);
     telemetry.log('item_packed', { itemId: item.id, name: item.name, packedCount: state.packedIds.size, auto: true });
 
+    const pickedOutOfOrder = state.selectedId !== item.id;
+    if (pickedOutOfOrder) {
+      // Dynamically re-optimize all remaining stops from current cart pose & heading so you never backtrack!
+      reoptimizeRemainingItems(state.cartPos, yawToCardinalDir(state.cartYaw));
+    }
+
     const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
     if (remainingUnpacked.length === 0) {
       state.selectedId = null;
       showToast(`Added ${item.name} — all items on your list are in the cart!`);
     } else {
-      // Pick the next logical stop along the optimized route (or nearest remaining stop if picked out of order)
-      const pickedInRouteOrder = state.selectedId === item.id;
-      const nextStop = pickedInRouteOrder
-        ? remainingUnpacked[0]
-        : findClosestItem(remainingUnpacked, state.cartPos);
+      const nextStop = remainingUnpacked[0];
       state.selectedId = nextStop.id;
       showToast(`Added ${item.name} to cart — next up: ${nextStop.name}`);
     }

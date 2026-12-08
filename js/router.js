@@ -1,10 +1,49 @@
-// Orthogonal store walkway pathfinding (Dijkstra shortest path)
+// Direction-aware orthogonal store walkway pathfinding & zero-backtracking serpentine route optimizer
 import { WALKWAY_SEGMENTS } from './data.js';
 
 const EPS = 0.01;
 
+// Cardinal direction indices: 0 = N (-Y), 1 = E (+X), 2 = S (+Y), 3 = W (-X), 4 = NONE (start anywhere)
+const DIR_N = 0;
+const DIR_E = 1;
+const DIR_S = 2;
+const DIR_W = 3;
+const DIR_NONE = 4;
+
+// Realistic shopping-cart movement friction (in map px; 12 px = 1 meter)
+// Discourages awkward 180-degree U-turns inside narrow aisles while still allowing quick exits near aisle ends
+const TURN_90_PENALTY = 10;    // subtle preference for fewer zig-zags (~0.8m)
+const UTURN_180_PENALTY = 155; // strongly prefers smooth forward cross-aisle / serpentine flow over 180-degree cart U-turns
+
 function dist(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function edgeDirection(from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? DIR_E : DIR_W;
+  }
+  return dy >= 0 ? DIR_S : DIR_N;
+}
+
+function turnPenalty(prevDir, nextDir) {
+  if (prevDir === DIR_NONE || nextDir === DIR_NONE || prevDir === nextDir) return 0;
+  // Opposite cardinal directions (N<->S or E<->W) => 180-degree U-turn
+  if ((prevDir + 2) % 4 === nextDir) return UTURN_180_PENALTY;
+  return TURN_90_PENALTY;
+}
+
+export function yawToCardinalDir(yaw) {
+  if (typeof yaw !== 'number' || Number.isNaN(yaw)) return DIR_NONE;
+  // yaw = 0 faces North (-Y), +PI/2 faces East (+X), PI faces South (+Y), -PI/2 faces West (-X)
+  const fx = Math.sin(yaw);
+  const fy = -Math.cos(yaw);
+  if (Math.abs(fx) >= Math.abs(fy)) {
+    return fx >= 0 ? DIR_E : DIR_W;
+  }
+  return fy >= 0 ? DIR_S : DIR_N;
 }
 
 // Project an arbitrary point onto the closest walkable store corridor segment
@@ -36,7 +75,6 @@ function pointKey(p) {
   return `${Math.round(p.x * 10)}:${Math.round(p.y * 10)}`;
 }
 
-// Check if point p lies on orthogonal segment seg
 function isOnSegment(p, seg) {
   if (Math.abs(seg.x1 - seg.x2) < EPS) {
     return (
@@ -55,7 +93,7 @@ function isOnSegment(p, seg) {
   return false;
 }
 
-// Build graph connecting all segment endpoints, intersections, and custom waypoints
+// Build orthogonal graph connecting all corridor endpoints, intersections, and custom waypoints
 function buildWalkwayGraph(extraPoints = []) {
   const nodes = new Map();
   const adj = new Map();
@@ -74,11 +112,10 @@ function buildWalkwayGraph(extraPoints = []) {
     const n1 = nodes.get(k1);
     const n2 = nodes.get(k2);
     const w = dist(n1, n2);
-    adj.get(k1).push({ to: k2, weight: w });
-    adj.get(k2).push({ to: k1, weight: w });
+    adj.get(k1).push({ to: k2, weight: w, dir: edgeDirection(n1, n2) });
+    adj.get(k2).push({ to: k1, weight: w, dir: edgeDirection(n2, n1) });
   }
 
-  // Collect all base endpoints and orthogonal intersections
   const candidates = [];
   for (const seg of WALKWAY_SEGMENTS) {
     candidates.push({ x: seg.x1, y: seg.y1 });
@@ -116,7 +153,6 @@ function buildWalkwayGraph(extraPoints = []) {
     addNode(p);
   }
 
-  // For each corridor segment, sort all nodes on it and chain consecutive nodes
   for (const seg of WALKWAY_SEGMENTS) {
     const isHoriz = Math.abs(seg.y1 - seg.y2) < EPS;
     const onSeg = [];
@@ -134,8 +170,49 @@ function buildWalkwayGraph(extraPoints = []) {
   return { nodes, adj };
 }
 
-// Compute shortest walkway path between cart position and target access point (+ optional final pin)
-export function findRoute(startPos, targetAccess, finalPin = null) {
+// Direction-aware Dijkstra on (nodeKey, headingDir) states
+function runDirectedDijkstra(nodes, adj, startKey, startDir = DIR_NONE) {
+  const distMap = new Map();
+  const prevMap = new Map();
+  const visited = new Set();
+
+  const stateId = (k, d) => `${k}|${d}`;
+  const startState = stateId(startKey, startDir);
+  distMap.set(startState, 0);
+
+  // Small graph (~40-65 nodes x 4 dirs); simple min-extract is fast (<0.5ms) and zero-dependency
+  while (true) {
+    let currState = null;
+    let bestCost = Infinity;
+    for (const [sid, c] of distMap.entries()) {
+      if (!visited.has(sid) && c < bestCost) {
+        bestCost = c;
+        currState = sid;
+      }
+    }
+    if (!currState) break;
+    visited.add(currState);
+
+    const sep = currState.lastIndexOf('|');
+    const currKey = currState.slice(0, sep);
+    const currDir = Number(currState.slice(sep + 1));
+
+    for (const edge of adj.get(currKey) || []) {
+      const penalty = turnPenalty(currDir, edge.dir);
+      const alt = bestCost + edge.weight + penalty;
+      const nextState = stateId(edge.to, edge.dir);
+      if (alt < (distMap.get(nextState) ?? Infinity)) {
+        distMap.set(nextState, alt);
+        prevMap.set(nextState, currState);
+      }
+    }
+  }
+
+  return { distMap, prevMap, stateId };
+}
+
+// Compute direction-aware shortest walkway path (avoids awkward 180-degree aisle U-turns)
+export function findRoute(startPos, targetAccess, finalPin = null, startDir = DIR_NONE) {
   const startSnap = snapToWalkway(startPos);
   const endSnap = snapToWalkway(targetAccess);
 
@@ -143,44 +220,34 @@ export function findRoute(startPos, targetAccess, finalPin = null) {
   const startKey = pointKey(startSnap);
   const endKey = pointKey(endSnap);
 
-  const distances = new Map();
-  const prev = new Map();
-  const visited = new Set();
-
-  for (const key of nodes.keys()) {
-    distances.set(key, Infinity);
-  }
-  distances.set(startKey, 0);
-
-  while (visited.size < nodes.size) {
-    let curr = null;
-    let best = Infinity;
-    for (const [k, d] of distances.entries()) {
-      if (!visited.has(k) && d < best) {
-        best = d;
-        curr = k;
-      }
+  if (startKey === endKey) {
+    const pts = [{ x: startSnap.x, y: startSnap.y }];
+    if (finalPin && dist(pts[0], finalPin) > 2) {
+      pts.push({ x: finalPin.x, y: finalPin.y });
     }
-    if (!curr || curr === endKey) break;
-    visited.add(curr);
+    return pts;
+  }
 
-    for (const edge of adj.get(curr) || []) {
-      const alt = distances.get(curr) + edge.weight;
-      if (alt < distances.get(edge.to)) {
-        distances.set(edge.to, alt);
-        prev.set(edge.to, curr);
-      }
+  const { distMap, prevMap, stateId } = runDirectedDijkstra(nodes, adj, startKey, startDir);
+
+  let bestEndState = null;
+  let bestCost = Infinity;
+  for (let d = 0; d < 5; d++) {
+    const sid = stateId(endKey, d);
+    const c = distMap.get(sid);
+    if (c !== undefined && c < bestCost) {
+      bestCost = c;
+      bestEndState = sid;
     }
   }
 
-  // Reconstruct waypoint array
   const rawPoints = [];
-  let trace = endKey;
+  let trace = bestEndState;
   while (trace) {
-    const n = nodes.get(trace);
+    const key = trace.slice(0, trace.lastIndexOf('|'));
+    const n = nodes.get(key);
     if (n) rawPoints.unshift({ x: n.x, y: n.y });
-    if (trace === startKey) break;
-    trace = prev.get(trace);
+    trace = prevMap.get(trace);
   }
 
   if (rawPoints.length === 0) {
@@ -192,6 +259,17 @@ export function findRoute(startPos, targetAccess, finalPin = null) {
   }
 
   return simplifyPoints(rawPoints);
+}
+
+// Return the exit direction (DIR_N..DIR_W) of the last walkway segment in a waypoint path
+export function pathExitDir(points, fallbackDir = DIR_NONE) {
+  if (!points || points.length < 2) return fallbackDir;
+  for (let i = points.length - 1; i >= 1; i--) {
+    if (dist(points[i - 1], points[i]) > 1) {
+      return edgeDirection(points[i - 1], points[i]);
+    }
+  }
+  return fallbackDir;
 }
 
 // Remove redundant collinear intermediate points
@@ -257,160 +335,205 @@ export function pathLengthPx(points) {
   return total;
 }
 
-// Compute exact shortest walkway distances between an array of points in one graph build
-function computeDistanceMatrix(points) {
+// Precompute direction-aware transition table:
+// cost[fromIdx][fromDir][toIdx][toDir] = shortest turn-aware cost starting at fromIdx facing fromDir and arriving at toIdx facing toDir
+function computeDirectedCostTensor(points) {
   const snapped = points.map((p) => snapToWalkway(p));
   const { nodes, adj } = buildWalkwayGraph(snapped);
   const keys = snapped.map((p) => pointKey(p));
-  const n = points.length;
-  const matrix = Array.from({ length: n }, () => new Float64Array(n));
+  const m = points.length;
+  const INF = 1e12;
 
-  for (let i = 0; i < n; i++) {
-    const startKey = keys[i];
-    const distances = new Map();
-    const visited = new Set();
-    for (const key of nodes.keys()) {
-      distances.set(key, Infinity);
-    }
-    distances.set(startKey, 0);
+  // tensor[fromIdx][fromDir (0..4)][toIdx][toDir (0..3)]
+  const tensor = Array.from({ length: m }, () =>
+    Array.from({ length: 5 }, () =>
+      Array.from({ length: m }, () => new Float64Array(4).fill(INF))
+    )
+  );
 
-    while (visited.size < nodes.size) {
-      let curr = null;
-      let best = Infinity;
-      for (const [k, d] of distances.entries()) {
-        if (!visited.has(k) && d < best) {
-          best = d;
-          curr = k;
+  for (let i = 0; i < m; i++) {
+    // Only need DIR_NONE for startPos (i === 0) plus actual 4 cardinal dirs
+    const dirsToRun = i === 0 ? [DIR_N, DIR_E, DIR_S, DIR_W, DIR_NONE] : [DIR_N, DIR_E, DIR_S, DIR_W];
+    for (const d of dirsToRun) {
+      const { distMap, stateId } = runDirectedDijkstra(nodes, adj, keys[i], d);
+      for (let j = 0; j < m; j++) {
+        if (i === j) continue;
+        if (keys[i] === keys[j]) {
+          // Co-located stops (same shelf point)
+          const arrDir = d === DIR_NONE ? DIR_N : d;
+          tensor[i][d][j][arrDir] = 0;
+          continue;
+        }
+        for (let arrDir = 0; arrDir < 4; arrDir++) {
+          const c = distMap.get(stateId(keys[j], arrDir));
+          if (c !== undefined && c < tensor[i][d][j][arrDir]) {
+            tensor[i][d][j][arrDir] = c;
+          }
         }
       }
-      if (!curr) break;
-      visited.add(curr);
-      const base = distances.get(curr);
-      for (const edge of adj.get(curr) || []) {
-        const alt = base + edge.weight;
-        if (alt < distances.get(edge.to)) {
-          distances.set(edge.to, alt);
-        }
-      }
-    }
-
-    for (let j = 0; j < n; j++) {
-      matrix[i][j] = distances.get(keys[j]) ?? Infinity;
     }
   }
 
-  return matrix;
+  return tensor;
 }
 
-// Natural store-flow tie-breaker score (clockwise sweep: Produce South->North, then West->East)
-function storeFlowRank(item) {
+// Natural West->East supermarket sweep tie-breaker (tiny weight, only breaks near-ties)
+function storeSweepScore(item) {
   const x = item.accessPoint?.x ?? 0;
   const y = item.accessPoint?.y ?? 0;
-  // Items on the west Produce boulevard flow bottom-to-top (smaller rank near entrance)
   if (x <= 150) {
-    return (400 - y) * 0.001;
+    return (400 - y) * 0.002;
   }
-  // Rest of store flows West->East cleanly
-  return (500 + x) * 0.001;
+  return (500 + x) * 0.002;
 }
 
-// Order grocery items into the shortest logical no-backtracking path through the store
-// Uses exact Held-Karp open-TSP DP for <= 13 items, and Nearest-Neighbor + 2-opt for larger lists
-export function optimizeShoppingOrder(items, startPos) {
+// Globally optimal zero-backtracking serpentine shopping route optimizer!
+// Tracks both visited stops AND aisle travel direction (N/E/S/W) so the shopper flows smoothly
+// down one aisle and up the next (S-curve) with zero unnecessary 180-degree cart U-turns.
+export function optimizeShoppingOrder(items, startPos, startDir = DIR_N) {
   if (!items || items.length <= 1) return items ? [...items] : [];
 
   const n = items.length;
   const pts = [startPos, ...items.map((item) => item.accessPoint)];
-  const mat = computeDistanceMatrix(pts);
+  const tensor = computeDirectedCostTensor(pts);
+  const sweep = items.map(storeSweepScore);
+  const INF = 1e12;
 
-  // Subtle clockwise tie-break so equal-length paths sweep cleanly West->East
-  const flowRanks = items.map(storeFlowRank);
+  // Exact Direction-Aware Held-Karp DP for up to 12 items (~2-18ms in JS!)
+  if (n <= 12) {
+    const numMasks = 1 << n;
+    const statesPerMask = n * 4;
+    const dp = new Float64Array(numMasks * statesPerMask).fill(INF);
+    const parentStop = new Int8Array(numMasks * statesPerMask).fill(-1);
+    const parentDir = new Int8Array(numMasks * statesPerMask).fill(-1);
 
-  if (n <= 13) {
-    const size = 1 << n;
-    const INF = 1e15;
-    const dp = Array.from({ length: size }, () => new Float64Array(n).fill(INF));
-    const parent = Array.from({ length: size }, () => new Int8Array(n).fill(-1));
-
+    // Base cases: startPos (facing startDir) -> item i arriving facing arrDir
     for (let i = 0; i < n; i++) {
-      dp[1 << i][i] = mat[0][i + 1] + flowRanks[i] * 0.01;
+      const mask = 1 << i;
+      for (let arrDir = 0; arrDir < 4; arrDir++) {
+        const c = tensor[0][startDir][i + 1][arrDir];
+        if (c < INF) {
+          dp[mask * statesPerMask + i * 4 + arrDir] = c + sweep[i] * 0.05;
+        }
+      }
     }
 
-    for (let mask = 1; mask < size; mask++) {
+    for (let mask = 1; mask < numMasks; mask++) {
+      const maskOffset = mask * statesPerMask;
       for (let last = 0; last < n; last++) {
         if (!(mask & (1 << last))) continue;
-        const currCost = dp[mask][last];
-        if (currCost >= INF) continue;
+        const lastBase = maskOffset + last * 4;
 
-        for (let next = 0; next < n; next++) {
-          if (mask & (1 << next)) continue;
-          const nextMask = mask | (1 << next);
-          // Slight tie-break favoring progressive store flow
-          const tieBreak = flowRanks[next] < flowRanks[last] ? 0.05 : 0;
-          const nextCost = currCost + mat[last + 1][next + 1] + tieBreak;
-          if (nextCost < dp[nextMask][next]) {
-            dp[nextMask][next] = nextCost;
-            parent[nextMask][next] = last;
+        for (let lastDir = 0; lastDir < 4; lastDir++) {
+          const currCost = dp[lastBase + lastDir];
+          if (currCost >= INF) continue;
+
+          const fromRow = tensor[last + 1][lastDir];
+          for (let next = 0; next < n; next++) {
+            if (mask & (1 << next)) continue;
+            const nextMask = mask | (1 << next);
+            const nextBase = nextMask * statesPerMask + next * 4;
+            const costsToNext = fromRow[next + 1];
+            const sweepTie = sweep[next] < sweep[last] ? 0.15 : 0;
+
+            for (let nextDir = 0; nextDir < 4; nextDir++) {
+              const stepCost = costsToNext[nextDir];
+              if (stepCost >= INF) continue;
+              const cand = currCost + stepCost + sweepTie;
+              if (cand < dp[nextBase + nextDir]) {
+                dp[nextBase + nextDir] = cand;
+                parentStop[nextBase + nextDir] = last;
+                parentDir[nextBase + nextDir] = lastDir;
+              }
+            }
           }
         }
       }
     }
 
-    const fullMask = size - 1;
-    let bestLast = 0;
-    let bestCost = INF;
+    const fullOffset = (numMasks - 1) * statesPerMask;
+    let bestStop = 0;
+    let bestDir = 0;
+    let bestTotal = INF;
     for (let i = 0; i < n; i++) {
-      if (dp[fullMask][i] < bestCost) {
-        bestCost = dp[fullMask][i];
-        bestLast = i;
+      for (let d = 0; d < 4; d++) {
+        const c = dp[fullOffset + i * 4 + d];
+        if (c < bestTotal) {
+          bestTotal = c;
+          bestStop = i;
+          bestDir = d;
+        }
       }
     }
 
     const order = [];
-    let mask = fullMask;
-    let curr = bestLast;
-    while (curr !== -1) {
-      order.push(items[curr]);
-      const prev = parent[mask][curr];
-      mask ^= 1 << curr;
-      curr = prev;
+    let mask = numMasks - 1;
+    let currStop = bestStop;
+    let currDir = bestDir;
+    while (currStop !== -1) {
+      order.push(items[currStop]);
+      const idx = mask * statesPerMask + currStop * 4 + currDir;
+      const prevS = parentStop[idx];
+      const prevD = parentDir[idx];
+      mask ^= 1 << currStop;
+      currStop = prevS;
+      currDir = prevD;
     }
     order.reverse();
     return order;
   }
 
-  // Fallback for > 13 items: Nearest Neighbor + 2-opt refinement
-  const remaining = new Set(Array.from({ length: n }, (_, i) => i));
-  const tour = [];
-  let prevIdx = 0; // 0 = startPos in distance matrix
-
-  while (remaining.size > 0) {
-    let bestIdx = -1;
-    let bestD = Infinity;
-    for (const idx of remaining) {
-      const d = mat[prevIdx][idx + 1] + flowRanks[idx] * 0.01;
-      if (d < bestD) {
-        bestD = d;
-        bestIdx = idx;
+  // Fallback for > 12 items: Direction-aware greedy nearest-neighbor + 2-opt local refinement
+  const evalSequence = (seq) => {
+    let currNode = 0;
+    let currDir = startDir;
+    let total = 0;
+    for (const idx of seq) {
+      let bestD = 0;
+      let bestC = INF;
+      for (let d = 0; d < 4; d++) {
+        const c = tensor[currNode][currDir][idx + 1][d];
+        if (c < bestC) {
+          bestC = c;
+          bestD = d;
+        }
       }
-    }
-    tour.push(bestIdx);
-    remaining.delete(bestIdx);
-    prevIdx = bestIdx + 1;
-  }
-
-  const tourCost = (arr) => {
-    let total = mat[0][arr[0] + 1];
-    for (let i = 0; i < arr.length - 1; i++) {
-      total += mat[arr[i] + 1][arr[i + 1] + 1];
+      total += bestC;
+      currNode = idx + 1;
+      currDir = bestD;
     }
     return total;
   };
 
+  const remaining = new Set(Array.from({ length: n }, (_, i) => i));
+  const tour = [];
+  let currNode = 0;
+  let currDir = startDir;
+
+  while (remaining.size > 0) {
+    let bestIdx = -1;
+    let bestDir = 0;
+    let bestCost = INF;
+    for (const idx of remaining) {
+      for (let d = 0; d < 4; d++) {
+        const c = tensor[currNode][currDir][idx + 1][d] + sweep[idx] * 0.05;
+        if (c < bestCost) {
+          bestCost = c;
+          bestIdx = idx;
+          bestDir = d;
+        }
+      }
+    }
+    tour.push(bestIdx);
+    remaining.delete(bestIdx);
+    currNode = bestIdx + 1;
+    currDir = bestDir;
+  }
+
   let improved = true;
   while (improved) {
     improved = false;
-    let bestCost = tourCost(tour);
+    let bestCost = evalSequence(tour);
     for (let i = 0; i < tour.length - 1; i++) {
       for (let j = i + 1; j < tour.length; j++) {
         const candidate = [
@@ -418,7 +541,7 @@ export function optimizeShoppingOrder(items, startPos) {
           ...tour.slice(i, j + 1).reverse(),
           ...tour.slice(j + 1),
         ];
-        const c = tourCost(candidate);
+        const c = evalSequence(candidate);
         if (c + 0.5 < bestCost) {
           tour.splice(0, tour.length, ...candidate);
           bestCost = c;
@@ -431,19 +554,21 @@ export function optimizeShoppingOrder(items, startPos) {
   return tour.map((idx) => items[idx]);
 }
 
-// Find the closest candidate item along store walkways from a given cart position
-export function findClosestItem(items, fromPos) {
+// Find the best next stop from a given cart position & heading (respects cart momentum)
+export function findClosestItem(items, fromPos, fromDir = DIR_NONE) {
   if (!items || items.length === 0) return null;
   if (items.length === 1) return items[0];
   const pts = [fromPos, ...items.map((item) => item.accessPoint)];
-  const mat = computeDistanceMatrix(pts);
+  const tensor = computeDirectedCostTensor(pts);
   let bestItem = items[0];
-  let bestDist = Infinity;
+  let bestCost = Infinity;
   for (let i = 0; i < items.length; i++) {
-    const d = mat[0][i + 1];
-    if (d < bestDist) {
-      bestDist = d;
-      bestItem = items[i];
+    for (let d = 0; d < 4; d++) {
+      const c = tensor[0][fromDir][i + 1][d];
+      if (c < bestCost) {
+        bestCost = c;
+        bestItem = items[i];
+      }
     }
   }
   return bestItem;

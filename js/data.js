@@ -17,17 +17,24 @@ export const MAP_VIEWBOX = {
 
 export const ENTRANCE_POS = { x: 136, y: 294 };
 
-// Expanded 9-aisle Greenway Market ground floor layout
+// Expanded 9-aisle Greenway Market ground floor layout with center cross-aisle (North & South bays)
+export const AISLE_BAYS = {
+  northY: 96,
+  northH: 64,
+  southY: 196,
+  southH: 64,
+};
+
 export const AISLES = [
-  { id: '01', label: 'Snacks', sub: 'Chips · Nuts · Bars', x: 168, y: 100, w: 34, h: 156 },
-  { id: '02', label: 'Pantry', sub: 'Oils · Cans · Spices', x: 234, y: 100, w: 34, h: 156 },
-  { id: '03', label: 'Pasta',  sub: 'Pasta · Rice · Grains', x: 300, y: 100, w: 34, h: 156 },
-  { id: '04', label: 'Sauces', sub: 'Sauces · Salsa · Soups', x: 366, y: 100, w: 34, h: 156 },
-  { id: '05', label: 'Cereal', sub: 'Oats · Granola · Jam', x: 432, y: 100, w: 34, h: 156 },
-  { id: '06', label: 'Coffee', sub: 'Beans · Tea · Cocoa', x: 498, y: 100, w: 34, h: 156 },
-  { id: '07', label: 'Drinks', sub: 'Water · Juice · Soda', x: 564, y: 100, w: 34, h: 156 },
-  { id: '08', label: 'Milk',   sub: 'Oat · Almond · Fresh', x: 630, y: 100, w: 34, h: 156 },
-  { id: '09', label: 'Frozen', sub: 'Berries · Meals · Ice', x: 696, y: 100, w: 34, h: 156 },
+  { id: '01', label: 'Snacks', sub: 'Chips · Nuts · Bars', x: 168, y: 96, w: 34, h: 164 },
+  { id: '02', label: 'Pantry', sub: 'Oils · Cans · Spices', x: 234, y: 96, w: 34, h: 164 },
+  { id: '03', label: 'Pasta',  sub: 'Pasta · Rice · Grains', x: 300, y: 96, w: 34, h: 164 },
+  { id: '04', label: 'Sauces', sub: 'Sauces · Salsa · Soups', x: 366, y: 96, w: 34, h: 164 },
+  { id: '05', label: 'Cereal', sub: 'Oats · Granola · Jam', x: 432, y: 96, w: 34, h: 164 },
+  { id: '06', label: 'Coffee', sub: 'Beans · Tea · Cocoa', x: 498, y: 96, w: 34, h: 164 },
+  { id: '07', label: 'Drinks', sub: 'Water · Juice · Soda', x: 564, y: 96, w: 34, h: 164 },
+  { id: '08', label: 'Milk',   sub: 'Oat · Almond · Fresh', x: 630, y: 96, w: 34, h: 164 },
+  { id: '09', label: 'Frozen', sub: 'Berries · Meals · Ice', x: 696, y: 96, w: 34, h: 164 },
 ];
 
 export const ZONES = {
@@ -45,9 +52,10 @@ export const ZONES = {
   ],
 };
 
-// Walkable orthogonal corridors used by shortest-path routing
+// Walkable orthogonal corridors used by shortest-path routing (includes mid-store cross-aisle H_MID)
 export const WALKWAY_SEGMENTS = [
   { id: 'H_TOP', x1: 136, y1: 78,  x2: 754, y2: 78  },
+  { id: 'H_MID', x1: 136, y1: 178, x2: 754, y2: 178 },
   { id: 'H_BOT', x1: 114, y1: 294, x2: 754, y2: 294 },
   { id: 'V0', x1: 136, y1: 78, x2: 136, y2: 294 },
   { id: 'V1', x1: 218, y1: 78, x2: 218, y2: 294 },
@@ -108,8 +116,8 @@ export const CATALOG = [
     pkgType: 'loaf',
     color: '#a87442',
     accent: '#efe2cb',
-    pin: { x: 256, y: 74 },
-    accessPoint: { x: 256, y: 78 },
+    pin: { x: 204, y: 74 },
+    accessPoint: { x: 204, y: 78 },
   },
   {
     id: 'penne',
@@ -119,13 +127,13 @@ export const CATALOG = [
     shortLocation: 'Aisle 03',
     category: 'Dry goods',
     zoneHeader: 'AISLE 03 · PASTA',
-    shelfDetail: 'Bay 04 · Eye level',
+    shelfDetail: 'Bay 02 · Eye level',
     lookFor: 'Blue bronze-die box',
     pkgType: 'box',
     color: '#28589c',
     accent: '#cfe1fa',
-    pin: { x: 344, y: 174 },
-    accessPoint: { x: 350, y: 174 },
+    pin: { x: 344, y: 132 },
+    accessPoint: { x: 350, y: 132 },
   },
   {
     id: 'oat-milk',
@@ -140,8 +148,8 @@ export const CATALOG = [
     pkgType: 'carton',
     color: '#cfc8ba',
     accent: '#2c3c34',
-    pin: { x: 674, y: 168 },
-    accessPoint: { x: 680, y: 168 },
+    pin: { x: 674, y: 132 },
+    accessPoint: { x: 680, y: 132 },
   },
   {
     id: 'greek-yogurt',
@@ -172,8 +180,8 @@ export const CATALOG = [
     pkgType: 'bag',
     color: '#d9a441',
     accent: '#f8e9be',
-    pin: { x: 212, y: 146 },
-    accessPoint: { x: 218, y: 146 },
+    pin: { x: 212, y: 128 },
+    accessPoint: { x: 218, y: 128 },
   },
   {
     id: 'roasted-almonds',
@@ -188,8 +196,8 @@ export const CATALOG = [
     pkgType: 'bag',
     color: '#b08b64',
     accent: '#ecdecb',
-    pin: { x: 212, y: 206 },
-    accessPoint: { x: 218, y: 206 },
+    pin: { x: 212, y: 228 },
+    accessPoint: { x: 218, y: 228 },
   },
   {
     id: 'olive-oil',
@@ -199,13 +207,13 @@ export const CATALOG = [
     shortLocation: 'Aisle 02',
     category: 'Pantry staples',
     zoneHeader: 'AISLE 02 · PANTRY',
-    shelfDetail: 'Bay 01 · Lower shelf',
+    shelfDetail: 'Bay 02 · Lower shelf',
     lookFor: 'Dark green glass bottle',
     pkgType: 'bottle',
     color: '#345937',
     accent: '#d2e39c',
-    pin: { x: 278, y: 142 },
-    accessPoint: { x: 284, y: 142 },
+    pin: { x: 278, y: 130 },
+    accessPoint: { x: 284, y: 130 },
   },
   {
     id: 'crushed-tomatoes',
@@ -215,13 +223,13 @@ export const CATALOG = [
     shortLocation: 'Aisle 04',
     category: 'Sauces & cans',
     zoneHeader: 'AISLE 04 · SAUCES',
-    shelfDetail: 'Bay 03 · Middle shelf',
+    shelfDetail: 'Bay 05 · Middle shelf',
     lookFor: 'Red San Marzano tins',
     pkgType: 'can',
     color: '#c43b31',
     accent: '#f9d7cf',
-    pin: { x: 410, y: 186 },
-    accessPoint: { x: 416, y: 186 },
+    pin: { x: 410, y: 224 },
+    accessPoint: { x: 416, y: 224 },
   },
   {
     id: 'honey-granola',
@@ -236,8 +244,8 @@ export const CATALOG = [
     pkgType: 'bag',
     color: '#c79f66',
     accent: '#f5e7cf',
-    pin: { x: 476, y: 156 },
-    accessPoint: { x: 482, y: 156 },
+    pin: { x: 476, y: 130 },
+    accessPoint: { x: 482, y: 130 },
   },
   {
     id: 'espresso-beans',
@@ -247,13 +255,13 @@ export const CATALOG = [
     shortLocation: 'Aisle 06',
     category: 'Coffee & tea',
     zoneHeader: 'AISLE 06 · COFFEE',
-    shelfDetail: 'Bay 03 · Top shelf',
+    shelfDetail: 'Bay 02 · Top shelf',
     lookFor: 'Matte forest roaster bag',
     pkgType: 'bag',
     color: '#4a3228',
     accent: '#e0c6a8',
-    pin: { x: 542, y: 162 },
-    accessPoint: { x: 548, y: 162 },
+    pin: { x: 542, y: 132 },
+    accessPoint: { x: 548, y: 132 },
   },
   {
     id: 'sparkling-water',
@@ -263,13 +271,13 @@ export const CATALOG = [
     shortLocation: 'Aisle 07',
     category: 'Beverages',
     zoneHeader: 'AISLE 07 · DRINKS',
-    shelfDetail: 'Bay 04 · Lower tier',
+    shelfDetail: 'Bay 05 · Lower tier',
     lookFor: 'Green glass 6-pack',
     pkgType: 'bottle',
     color: '#3f7d6e',
     accent: '#d6f2eb',
-    pin: { x: 608, y: 196 },
-    accessPoint: { x: 614, y: 196 },
+    pin: { x: 608, y: 226 },
+    accessPoint: { x: 614, y: 226 },
   },
   {
     id: 'frozen-berries',
@@ -279,13 +287,13 @@ export const CATALOG = [
     shortLocation: 'Aisle 09',
     category: 'Frozen foods',
     zoneHeader: 'AISLE 09 · FROZEN',
-    shelfDetail: 'Freezer 03 · Glass door',
+    shelfDetail: 'Freezer 05 · Glass door',
     lookFor: 'Purple organic berry pouch',
     pkgType: 'bag',
     color: '#6b3e82',
     accent: '#e5d4f0',
-    pin: { x: 742, y: 168 },
-    accessPoint: { x: 754, y: 168 },
+    pin: { x: 742, y: 226 },
+    accessPoint: { x: 754, y: 226 },
   },
   {
     id: 'roasted-hummus',
@@ -332,8 +340,8 @@ export const CATALOG = [
     pkgType: 'tub',
     color: '#c98e47',
     accent: '#f5dfb6',
-    pin: { x: 196, y: 74 },
-    accessPoint: { x: 196, y: 78 },
+    pin: { x: 268, y: 74 },
+    accessPoint: { x: 268, y: 78 },
   },
   {
     id: 'honeycrisp-apples',
@@ -404,13 +412,13 @@ export function createCustomItem(rawName) {
     shortLocation: 'Aisle 02',
     category: 'Pantry staples',
     zoneHeader: 'AISLE 02 · PANTRY',
-    shelfDetail: 'Bay 03 · Middle shelf',
+    shelfDetail: 'Bay 05 · Middle shelf',
     lookFor: `${name} display`,
     pkgType: 'box',
     color: '#5b8266',
     accent: '#d9ebd9',
-    pin: { x: 278, y: 176 },
-    accessPoint: { x: 284, y: 176 },
+    pin: { x: 278, y: 226 },
+    accessPoint: { x: 284, y: 226 },
   };
 
   if (/apple|lettuce|tomato|berry|berries|lemon|lime|onion|garlic|carrot|pepper|herb|salad|fruit|veg|broccoli|cucumber|grape/.test(lower)) {
@@ -470,104 +478,104 @@ export function createCustomItem(rawName) {
       shortLocation: 'Aisle 01',
       category: 'Snacks',
       zoneHeader: 'AISLE 01 · SNACKS',
-      shelfDetail: 'Bay 03 · Eye level',
+      shelfDetail: 'Bay 02 · Eye level',
       lookFor: `${name} shelf tag`,
       pkgType: 'bag',
       color: '#d49a42',
       accent: '#f7e5c3',
-      pin: { x: 212, y: 176 },
-      accessPoint: { x: 218, y: 176 },
+      pin: { x: 212, y: 140 },
+      accessPoint: { x: 218, y: 140 },
     };
   } else if (/pasta|spaghetti|noodle|macaroni|rice|quinoa|grain/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 03',
       category: 'Dry goods',
       zoneHeader: 'AISLE 03 · PASTA',
-      shelfDetail: 'Bay 02 · Middle tier',
+      shelfDetail: 'Bay 05 · Middle tier',
       lookFor: `${name} pack`,
       pkgType: 'box',
       color: '#34619c',
       accent: '#d1e1f7',
-      pin: { x: 344, y: 146 },
-      accessPoint: { x: 350, y: 146 },
+      pin: { x: 344, y: 224 },
+      accessPoint: { x: 350, y: 224 },
     };
   } else if (/sauce|salsa|ketchup|mustard|mayo|broth|marinara|pesto/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 04',
       category: 'Sauces & cans',
       zoneHeader: 'AISLE 04 · SAUCES',
-      shelfDetail: 'Bay 04 · Eye level',
+      shelfDetail: 'Bay 02 · Eye level',
       lookFor: `${name} jar`,
       pkgType: 'can',
       color: '#b83c34',
       accent: '#f8d5d0',
-      pin: { x: 410, y: 158 },
-      accessPoint: { x: 416, y: 158 },
+      pin: { x: 410, y: 132 },
+      accessPoint: { x: 416, y: 132 },
     };
   } else if (/cereal|oat|granola|muesli|pancake|syrup|jam|honey/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 05',
       category: 'Breakfast',
       zoneHeader: 'AISLE 05 · CEREAL',
-      shelfDetail: 'Bay 04 · Middle shelf',
+      shelfDetail: 'Bay 05 · Middle shelf',
       lookFor: `${name} box`,
       pkgType: 'bag',
       color: '#a87d4c',
       accent: '#eedcc4',
-      pin: { x: 476, y: 192 },
-      accessPoint: { x: 482, y: 192 },
+      pin: { x: 476, y: 226 },
+      accessPoint: { x: 482, y: 226 },
     };
   } else if (/coffee|tea|espresso|matcha|cocoa|roast/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 06',
       category: 'Coffee & tea',
       zoneHeader: 'AISLE 06 · COFFEE',
-      shelfDetail: 'Bay 02 · Top shelf',
+      shelfDetail: 'Bay 05 · Top shelf',
       lookFor: `${name} bag`,
       pkgType: 'bag',
       color: '#52382b',
       accent: '#e3cbb0',
-      pin: { x: 542, y: 186 },
-      accessPoint: { x: 548, y: 186 },
+      pin: { x: 542, y: 224 },
+      accessPoint: { x: 548, y: 224 },
     };
   } else if (/water|soda|sparkling|juice|drink|kombucha|lemonade/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 07',
       category: 'Beverages',
       zoneHeader: 'AISLE 07 · DRINKS',
-      shelfDetail: 'Bay 03 · Lower shelf',
+      shelfDetail: 'Bay 02 · Lower shelf',
       lookFor: `${name} bottle`,
       pkgType: 'bottle',
       color: '#3f7d6e',
       accent: '#d6f2eb',
-      pin: { x: 608, y: 162 },
-      accessPoint: { x: 614, y: 162 },
+      pin: { x: 608, y: 132 },
+      accessPoint: { x: 614, y: 132 },
     };
   } else if (/milk|oat milk|almond milk|soy milk/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 08',
       category: 'Plant dairy',
       zoneHeader: 'AISLE 08 · MILK',
-      shelfDetail: 'Bay 03 · Chilled door',
+      shelfDetail: 'Bay 05 · Chilled door',
       lookFor: `${name} carton`,
       pkgType: 'carton',
       color: '#7da1b8',
       accent: '#e1eff7',
-      pin: { x: 674, y: 196 },
-      accessPoint: { x: 680, y: 196 },
+      pin: { x: 674, y: 226 },
+      accessPoint: { x: 680, y: 226 },
     };
   } else if (/frozen|ice cream|pizza|peas|waffle|sorbet/.test(lower)) {
     placement = {
       shortLocation: 'Aisle 09',
       category: 'Frozen foods',
       zoneHeader: 'AISLE 09 · FROZEN',
-      shelfDetail: 'Freezer 04 · Middle shelf',
+      shelfDetail: 'Freezer 02 · Middle shelf',
       lookFor: `Frozen ${name.toLowerCase()}`,
       pkgType: 'bag',
       color: '#634c8c',
       accent: '#e2daf2',
-      pin: { x: 742, y: 204 },
-      accessPoint: { x: 754, y: 204 },
+      pin: { x: 742, y: 134 },
+      accessPoint: { x: 754, y: 134 },
     };
   }
 

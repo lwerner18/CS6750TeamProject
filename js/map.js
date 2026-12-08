@@ -2,6 +2,7 @@
 // Supports live 60fps cart pose + heading cone updates from the 3D walking simulation
 
 import {
+  AISLE_BAYS,
   AISLES,
   ENTRANCE_POS,
   MAP_VIEWBOX,
@@ -9,9 +10,11 @@ import {
 } from './data.js';
 import {
   findRoute,
+  pathExitDir,
   pathLengthPx,
   pointsToRoundedSvgPath,
   snapToWalkway,
+  yawToCardinalDir,
 } from './router.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -183,7 +186,7 @@ export class StoreMapRenderer {
       )
     );
 
-    // AISLES 01 - 09
+    // AISLES 01 - 09 (North & South shelving blocks separated by center cross-aisle)
     for (const aisle of AISLES) {
       const cx = aisle.x + aisle.w / 2;
 
@@ -192,7 +195,7 @@ export class StoreMapRenderer {
           'text',
           {
             x: cx,
-            y: aisle.y - 9,
+            y: AISLE_BAYS.northY - 8,
             'text-anchor': 'middle',
             class: 'map-aisle-num',
           },
@@ -200,40 +203,45 @@ export class StoreMapRenderer {
         )
       );
 
-      svg.appendChild(
-        el('rect', {
-          x: aisle.x,
-          y: aisle.y,
-          width: aisle.w,
-          height: aisle.h,
-          rx: 6,
-          fill: '#E3E4DC',
-        })
-      );
+      for (const block of [
+        { y: AISLE_BAYS.northY, h: AISLE_BAYS.northH },
+        { y: AISLE_BAYS.southY, h: AISLE_BAYS.southH },
+      ]) {
+        svg.appendChild(
+          el('rect', {
+            x: aisle.x,
+            y: block.y,
+            width: aisle.w,
+            height: block.h,
+            rx: 5.5,
+            fill: '#E3E4DC',
+          })
+        );
 
-      // Subtle internal bay dividers matching Figma shelf grid (6 bays per aisle)
-      svg.appendChild(
-        el('line', {
-          x1: cx,
-          y1: aisle.y + 8,
-          x2: cx,
-          y2: aisle.y + aisle.h - 8,
-          stroke: '#F6F6F2',
-          'stroke-width': 1.1,
-        })
-      );
-      for (const ratio of [0.18, 0.34, 0.5, 0.66, 0.82]) {
-        const ly = aisle.y + aisle.h * ratio;
+        // Subtle internal bay dividers matching Figma shelf grid
         svg.appendChild(
           el('line', {
-            x1: aisle.x + 5,
-            y1: ly,
-            x2: aisle.x + aisle.w - 5,
-            y2: ly,
+            x1: cx,
+            y1: block.y + 6,
+            x2: cx,
+            y2: block.y + block.h - 6,
             stroke: '#F6F6F2',
             'stroke-width': 1.1,
           })
         );
+        for (const ratio of [0.34, 0.67]) {
+          const ly = block.y + block.h * ratio;
+          svg.appendChild(
+            el('line', {
+              x1: aisle.x + 5,
+              y1: ly,
+              x2: aisle.x + aisle.w - 5,
+              y2: ly,
+              stroke: '#F6F6F2',
+              'stroke-width': 1.1,
+            })
+          );
+        }
       }
 
       svg.appendChild(
@@ -241,7 +249,7 @@ export class StoreMapRenderer {
           'text',
           {
             x: cx,
-            y: aisle.y + aisle.h + 16,
+            y: AISLE_BAYS.southY + AISLE_BAYS.southH + 16,
             'text-anchor': 'middle',
             class: 'map-aisle-name',
           },
@@ -404,6 +412,20 @@ export class StoreMapRenderer {
     this.svg?.classList.toggle('is-teleport-enabled', this.allowMapTeleport);
   }
 
+  // Only enforce heading momentum inside narrow vertical aisles (avoid flicker at open intersections)
+  getEffectiveCartDir() {
+    const snap = snapToWalkway(this.cartPos);
+    const inVerticalAisle =
+      snap.segmentId &&
+      snap.segmentId.startsWith('V') &&
+      Math.abs(snap.y - 78) > 14 &&
+      Math.abs(snap.y - 178) > 14 &&
+      Math.abs(snap.y - 294) > 14;
+    if (!inVerticalAisle) return 4; // DIR_NONE (free turning in open concourses)
+    const dir = yawToCardinalDir(this.cartYaw);
+    return dir === 0 || dir === 2 ? dir : 4;
+  }
+
   updatePreviewRoute(renderState) {
     if (!this.routePreviewEl) return;
     const { items, selectedId, packedIds } = renderState;
@@ -414,7 +436,6 @@ export class StoreMapRenderer {
       return;
     }
 
-    // Start preview chain from the selected item (or first remaining stop) forward through the optimized order
     const selIdx = remaining.findIndex((item) => item.id === selectedId);
     const chain = selIdx >= 0 ? remaining.slice(selIdx) : remaining;
     if (chain.length < 2) {
@@ -423,9 +444,14 @@ export class StoreMapRenderer {
       return;
     }
 
+    // Seed exit heading from the incoming leg (You -> first stop in chain) so preview flows smoothly with 0 U-turns
+    const incomingLeg = findRoute(this.cartPos, chain[0].accessPoint, null, this.getEffectiveCartDir());
+    let currDir = pathExitDir(incomingLeg, 0);
+
     const segments = [];
     for (let i = 0; i < chain.length - 1; i++) {
-      const leg = findRoute(chain[i].accessPoint, chain[i + 1].accessPoint);
+      const leg = findRoute(chain[i].accessPoint, chain[i + 1].accessPoint, null, currDir);
+      currDir = pathExitDir(leg, currDir);
       const d = pointsToRoundedSvgPath(leg, 9);
       if (d) segments.push(d);
     }
@@ -438,7 +464,12 @@ export class StoreMapRenderer {
     const { items, selectedId } = renderState;
     const selectedItem = items.find((item) => item.id === selectedId);
     if (selectedItem) {
-      const pts = findRoute(this.cartPos, selectedItem.accessPoint, selectedItem.pin);
+      const pts = findRoute(
+        this.cartPos,
+        selectedItem.accessPoint,
+        selectedItem.pin,
+        this.getEffectiveCartDir()
+      );
       this.routePathEl.setAttribute('d', pointsToRoundedSvgPath(pts, 10));
       this.routePathEl.style.opacity = '1';
     } else {

@@ -1,7 +1,7 @@
 // Zero-dependency WebGL 3D First-Person Supermarket Engine for Greenway Market
 // Maps 1:1 to the 780x350 floorplan coordinates in js/data.js (12 map units = 1 meter -> 65m x 29.2m store)
 
-import { AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js';
+import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js';
 
 const MAP_SCALE = 12; // 12 floorplan units = 1.0 meter
 const STORE_W = MAP_VIEWBOX.width / MAP_SCALE;  // 65.0m
@@ -970,15 +970,20 @@ export class Store3DEngine {
       });
     }
 
-    // Aisles 01 - 09 (including shallow endcap promo pedestals)
+    // Aisles 01 - 09 split into North & South gondola blocks with clear 3.0m center cross-aisle
     for (const a of AISLES) {
-      this.colliders.push({
-        id: `aisle${a.id}`,
-        x0: toWorld(a.x),
-        z0: toWorld(a.y - 4),
-        x1: toWorld(a.x + a.w),
-        z1: toWorld(a.y + a.h + 4),
-      });
+      for (const [suffix, by, bh] of [
+        ['N', AISLE_BAYS.northY, AISLE_BAYS.northH],
+        ['S', AISLE_BAYS.southY, AISLE_BAYS.southH],
+      ]) {
+        this.colliders.push({
+          id: `aisle${a.id}-${suffix}`,
+          x0: toWorld(a.x),
+          z0: toWorld(by - 3),
+          x1: toWorld(a.x + a.w),
+          z1: toWorld(by + bh + 3),
+        });
+      }
     }
 
     // Decorative front counters along South wall
@@ -1190,6 +1195,24 @@ export class Store3DEngine {
       }
     }
 
+    // Bright linear LED light run along the wide East-West center cross-aisle (H_MID)
+    {
+      const midZ = toWorld(178);
+      for (let bx = toWorld(150); bx < toWorld(740); bx += 9.5) {
+        const bx1 = Math.min(toWorld(748), bx + 7.2);
+        trussB.addBox(bx, CEILING_H - 0.82, midZ - 0.12, bx1, CEILING_H - 0.72, midZ + 0.12, { all: true });
+        lightB.addQuad(
+          [bx, CEILING_H - 0.83, midZ - 0.10],
+          [bx1, CEILING_H - 0.83, midZ - 0.10],
+          [bx1, CEILING_H - 0.83, midZ + 0.10],
+          [bx, CEILING_H - 0.83, midZ + 0.10],
+          [0, -1, 0]
+        );
+        poleB.addBox(bx + 0.4, CEILING_H - 0.72, midZ - 0.015, bx + 0.43, CEILING_H, midZ + 0.015, { all: true });
+        poleB.addBox(bx1 - 0.43, CEILING_H - 0.72, midZ - 0.015, bx1 - 0.4, CEILING_H, midZ + 0.015, { all: true });
+      }
+    }
+
     // Warm oak pergola slats suspended over the Produce market wing!
     for (let pz = toWorld(64); pz <= toWorld(282); pz += 1.45) {
       timberB.addBox(toWorld(12), 3.72, pz, toWorld(114), 3.92, pz + 0.14, { all: true });
@@ -1352,45 +1375,52 @@ export class Store3DEngine {
     };
 
     for (const a of AISLES) {
-      const x0 = toWorld(a.x), z0 = toWorld(a.y);
-      const x1 = toWorld(a.x + a.w), z1 = toWorld(a.y + a.h);
+      const x0 = toWorld(a.x);
+      const x1 = toWorld(a.x + a.w);
       const style = a.id === '08' || a.id === '09' ? 'chilled' : a.id === '06' ? 'coffee' : 'dry';
       const palette = aislePalettes[a.id];
 
       const shelfTex = makeShelfTexture(gl, a.id, a.label, palette, style);
       const endcapTex = makeEndcapTexture(gl, a.id, a.label, a.sub, palette);
-
-      // Tall East & West product shelving faces (2.48m tall for grand realistic supermarket scale)
-      const shelfSides = new MeshBuilder();
-      shelfSides.addBox(x0, 0, z0, x1, 2.48, z1, { east: true, west: true });
-      this.meshes.push(shelfSides.upload(gl, shelfTex));
-
-      // Endcap shelving units on North & South faces
-      const caps = new MeshBuilder();
-      caps.addBox(x0, 0, z0, x1, 2.48, z1, { north: true, south: true });
-      this.meshes.push(caps.upload(gl, endcapTex));
-
-      // Top canopy crown of gondola
-      const topCap = new MeshBuilder();
-      topCap.addBox(x0, 0, z0, x1, 2.48, z1, { top: true });
-      this.meshes.push(topCap.upload(gl, whiteTex, [0.85, 0.87, 0.83]));
-
-      // Protruding 3D Promo Base Pedestals at South & North Endcaps!
       const promoStackTex = makePromoStackTexture(gl, palette);
-      const promoB = new MeshBuilder();
-      promoB.addBox(x0 + 0.35, 0, z1, x1 - 0.35, 0.62, z1 + 0.34, { all: true });
-      promoB.addBox(x0 + 0.35, 0, z0 - 0.34, x1 - 0.35, 0.62, z0, { all: true });
-      this.meshes.push(promoB.upload(gl, promoStackTex));
 
-      // Double-sided hanging overhead aisle signs at South & North ends
+      // Build twin North & South gondola blocks separated by the open center cross-aisle!
+      for (const [by, bh] of [
+        [AISLE_BAYS.northY, AISLE_BAYS.northH],
+        [AISLE_BAYS.southY, AISLE_BAYS.southH],
+      ]) {
+        const z0 = toWorld(by);
+        const z1 = toWorld(by + bh);
+
+        const shelfSides = new MeshBuilder();
+        shelfSides.addBox(x0, 0, z0, x1, 2.48, z1, { east: true, west: true });
+        this.meshes.push(shelfSides.upload(gl, shelfTex));
+
+        const caps = new MeshBuilder();
+        caps.addBox(x0, 0, z0, x1, 2.48, z1, { north: true, south: true });
+        this.meshes.push(caps.upload(gl, endcapTex));
+
+        const topCap = new MeshBuilder();
+        topCap.addBox(x0, 0, z0, x1, 2.48, z1, { top: true });
+        this.meshes.push(topCap.upload(gl, whiteTex, [0.85, 0.87, 0.83]));
+
+        // Compact 3D Promo Base Pedestals at ends (kept shallow so cross-aisle stays 3m wide!)
+        const promoB = new MeshBuilder();
+        promoB.addBox(x0 + 0.35, 0, z1, x1 - 0.35, 0.58, z1 + 0.24, { all: true });
+        promoB.addBox(x0 + 0.35, 0, z0 - 0.24, x1 - 0.35, 0.58, z0, { all: true });
+        this.meshes.push(promoB.upload(gl, promoStackTex));
+      }
+
+      // Double-sided hanging overhead aisle signs at South, Center Cross-Aisle, and North ends
       const signTex = makeSignTexture(gl, `AISLE ${a.id}`, a.label.toUpperCase(), '#1d362a', '#d3ee78', '#ffffff', a.sub);
       const cx = (x0 + x1) / 2;
-      for (const sz of [z1 - 0.15, z0 + 0.15]) {
+      const zNorth = toWorld(AISLE_BAYS.northY) + 0.2;
+      const zSouth = toWorld(AISLE_BAYS.southY + AISLE_BAYS.southH) - 0.2;
+      for (const sz of [zSouth, zNorth]) {
         const sB = new MeshBuilder();
         sB.addBox(cx - 1.15, 2.82, sz - 0.08, cx + 1.15, 3.55, sz + 0.08, { all: true });
         this.meshes.push(sB.upload(gl, signTex));
 
-        // Dual chrome ceiling suspension rods
         poleB.addBox(cx - 0.78, 3.55, sz - 0.025, cx - 0.73, CEILING_H, sz + 0.025, { all: true });
         poleB.addBox(cx + 0.73, 3.55, sz - 0.025, cx + 0.78, CEILING_H, sz + 0.025, { all: true });
       }
