@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261208c" />
+  <link rel="stylesheet" href="styles.css?v=20261208d" />
 </head>
 <body>
   <main id="sim-shell" class="sim-shell is-tablet-focused">
@@ -146,69 +146,97 @@
         <!-- Physical Grocery Items Visibly Resting in the Left & Right Wire Basket Wings -->
         <div id="basket-visual-items" class="basket-visual-items" aria-label="Groceries inside your shopping cart"></div>
 
-        <!-- Realistic-scale physical tablet mounted on the cart handlebar (live mirror of enlarged screen at right) -->
-        <button
-          type="button"
-          id="handlebar-mini-tablet"
-          class="handlebar-mini-tablet"
-          title="Physical handlebar screen — enlarged on the right for readability"
-          aria-label="Physical handlebar tablet — enlarged on the right for prototype readability"
-        >
-          <span class="mini-callout-pill" aria-hidden="true">
-            <span class="mini-callout-dot"></span>
-            Enlarged on right →
-          </span>
-          <span class="mini-bezel">
-            <span class="mini-camera" aria-hidden="true"></span>
-            <span class="mini-screen">
-              <span class="mini-screen-top">
-                <span class="mini-store-dot"></span>
-                <span class="mini-store-title">Greenway Market</span>
-                <span id="mini-progress-count" class="mini-progress-count">0/6</span>
-              </span>
-              <span class="mini-stop-card">
-                <span id="mini-stop-badge" class="mini-stop-badge">1</span>
-                <span class="mini-stop-copy">
-                  <strong id="mini-stop-name">Avocados</strong>
-                  <span id="mini-stop-loc">Produce P2</span>
+        <!-- Realistic Molded Smart-Cart Handlebar with Flush-Embedded ~10.5" Landscape Touchscreen -->
+        <div class="cart-handlebar-console">
+          <div class="handle-wing handle-wing-left" aria-hidden="true">
+            <div class="handle-grip-rubber"></div>
+            <div class="handle-shoulder"></div>
+          </div>
+
+          <button
+            type="button"
+            id="handlebar-mini-tablet"
+            class="embedded-handle-screen"
+            title="Flush-embedded landscape handlebar screen — enlarged below for readability"
+            aria-label="Flush-embedded landscape handlebar screen — enlarged below for prototype readability"
+          >
+            <span class="embedded-housing">
+              <span class="embedded-screen-glass">
+                <span class="embedded-mini-top">
+                  <span class="embedded-mini-pills">
+                    <span class="emb-pill">Scan</span>
+                    <span class="emb-pill is-active">Map</span>
+                  </span>
+                  <span class="embedded-mini-store">Greenway Market</span>
+                  <span id="mini-progress-count" class="mini-progress-count">0/6</span>
+                </span>
+                <span class="embedded-mini-body">
+                  <!-- Mini Landscape Left: Upcoming Grocery List -->
+                  <span id="embedded-mini-list" class="embedded-mini-list"></span>
+                  <!-- Mini Landscape Right: Live Mini Floorplan + Active Stop Bar -->
+                  <span class="embedded-mini-right">
+                    <span class="embedded-mini-map" aria-hidden="true">
+                      <svg viewBox="0 0 780 350" class="embedded-mini-map-svg">
+                        <rect x="18" y="88" width="96" height="58" rx="10" fill="#DDE4D4" />
+                        <rect x="18" y="158" width="96" height="58" rx="10" fill="#DDE4D4" />
+                        <rect x="18" y="228" width="96" height="58" rx="10" fill="#DDE4D4" />
+                        <rect x="170" y="14" width="138" height="44" rx="10" fill="#EAE4DB" />
+                        <rect x="344" y="14" width="156" height="44" rx="10" fill="#ECEAE2" />
+                        <rect x="536" y="14" width="194" height="44" rx="10" fill="#DFECF4" />
+                        <g fill="#E4E7E0">
+                          <rect x="166" y="96" width="38" height="64" rx="6" /><rect x="166" y="196" width="38" height="64" rx="6" />
+                          <rect x="232" y="96" width="38" height="64" rx="6" /><rect x="232" y="196" width="38" height="64" rx="6" />
+                          <rect x="298" y="96" width="38" height="64" rx="6" /><rect x="298" y="196" width="38" height="64" rx="6" />
+                          <rect x="364" y="96" width="38" height="64" rx="6" /><rect x="364" y="196" width="38" height="64" rx="6" />
+                          <rect x="430" y="96" width="38" height="64" rx="6" /><rect x="430" y="196" width="38" height="64" rx="6" />
+                          <rect x="496" y="96" width="38" height="64" rx="6" /><rect x="496" y="196" width="38" height="64" rx="6" />
+                          <rect x="562" y="96" width="38" height="64" rx="6" /><rect x="562" y="196" width="38" height="64" rx="6" />
+                          <rect x="628" y="96" width="38" height="64" rx="6" /><rect x="628" y="196" width="38" height="64" rx="6" />
+                          <rect x="694" y="96" width="38" height="64" rx="6" /><rect x="694" y="196" width="38" height="64" rx="6" />
+                        </g>
+                        <circle id="mini-map-target" cx="136" cy="175" r="20" fill="#1D362A" stroke="#D3EE78" stroke-width="8" />
+                        <circle id="mini-map-cart" cx="136" cy="304" r="19" fill="#3B68F5" stroke="#FFFFFF" stroke-width="6" />
+                      </svg>
+                    </span>
+                    <span class="mini-stop-card">
+                      <span id="mini-stop-badge" class="mini-stop-badge">1</span>
+                      <span class="mini-stop-copy">
+                        <strong id="mini-stop-name">Avocados</strong>
+                        <span id="mini-stop-loc">Produce P2</span>
+                      </span>
+                    </span>
+                  </span>
                 </span>
               </span>
-              <span class="mini-progress-track">
-                <span id="mini-progress-fill" class="mini-progress-fill"></span>
+              <span class="embedded-bezel-foot" aria-hidden="true">
+                <span>aisle</span>
+                <span class="mini-link-tag">↓ Enlarged below</span>
+                <span>CART 024</span>
               </span>
             </span>
-            <span class="mini-bezel-foot" aria-hidden="true">
-              <span>aisle</span>
-              <span>CART 024</span>
-            </span>
-          </span>
-          <span class="mini-mount-neck" aria-hidden="true"></span>
-        </button>
+          </button>
 
-        <!-- Dark Forest-Green Shopping Cart Handlebar (integrated right across bottom!) -->
-        <div class="cart-handlebar-bar" aria-hidden="true">
-          <div class="handlebar-grip grip-left"></div>
-          <div class="handlebar-clamp">
-            <span></span><span></span>
+          <div class="handle-wing handle-wing-right" aria-hidden="true">
+            <div class="handle-shoulder"></div>
+            <div class="handle-grip-rubber"></div>
           </div>
-          <div class="handlebar-grip grip-right"></div>
         </div>
       </div>
     </section>
 
     <!-- =====================================================
-         ENLARGED "aisle" SMART CART 024 TABLET (PROTOTYPE SIDE PANEL)
-         Lives side-by-side while walking for crisp readability,
-         with a clear prototype label linking it to the handlebar screen!
+         ENLARGED LANDSCAPE "aisle" SMART CART 024 SCREEN (PROTOTYPE VIEW)
+         Lives directly below the 3D store in matching landscape orientation
+         with a clear prototype label tying it to the embedded handle screen!
          ===================================================== -->
     <section id="cart-stage" class="cart-stage" aria-label="aisle Smart Cart 024 tablet">
-      <!-- Prototype framing header (visible in side-by-side shopping mode) -->
+      <!-- Prototype framing header (visible in top/bottom shopping mode) -->
       <div id="prototype-panel-banner" class="prototype-panel-banner">
         <div class="prototype-banner-left">
           <span class="prototype-banner-badge">PROTOTYPE VIEW</span>
           <div class="prototype-banner-copy">
-            <strong>Enlarged cart handlebar screen</strong>
-            <span>Shown larger here for readability — mounted on the cart handle at left in real life.</span>
+            <strong>Enlarged landscape handlebar screen</strong>
+            <span>Shown larger below for readability — embedded flush in the center of the cart handle above in real life.</span>
           </div>
         </div>
         <button type="button" id="btn-toggle-focus" class="tablet-focus-toggle" hidden>
@@ -607,6 +635,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261208c"></script>
+  <script type="module" src="js/app.js?v=20261208d"></script>
 </body>
 </html>

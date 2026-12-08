@@ -7,7 +7,7 @@ import {
   ENTRANCE_POS,
   MAP_VIEWBOX,
   ZONES,
-} from './data.js?v=20261208c';
+} from './data.js?v=20261208d';
 import {
   findRoute,
   pathExitDir,
@@ -15,7 +15,7 @@ import {
   pointsToRoundedSvgPath,
   snapToWalkway,
   yawToCardinalDir,
-} from './router.js?v=20261208c';
+} from './router.js?v=20261208d';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

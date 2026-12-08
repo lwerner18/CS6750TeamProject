@@ -1,7 +1,7 @@
 // Zero-dependency WebGL 3D First-Person Supermarket Engine for Greenway Market
 // Maps 1:1 to the 780x350 floorplan coordinates in js/data.js (12 map units = 1 meter -> 65m x 29.2m store)
 
-import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js?v=20261208c';
+import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js?v=20261208d';
 
 const MAP_SCALE = 12; // 12 floorplan units = 1.0 meter
 const STORE_W = MAP_VIEWBOX.width / MAP_SCALE;  // 65.0m
@@ -1707,8 +1707,13 @@ export class Store3DEngine {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    // Keep wide-angle horizontal visibility comfortable even in the left side-by-side split pane
-    const vFovDeg = aspect < 1.28 ? Math.min(76, 62 + (1.28 - aspect) * 34) : 62;
+    // Keep horizontal FOV natural whether panoramic top split or narrower viewport
+    let vFovDeg = 62;
+    if (aspect < 1.28) {
+      vFovDeg = Math.min(76, 62 + (1.28 - aspect) * 34);
+    } else if (aspect > 2.0) {
+      vFovDeg = Math.max(46, 62 - (aspect - 2.0) * 13);
+    }
     const proj = mat4Perspective((vFovDeg * Math.PI) / 180, aspect, 0.12, 110);
 
     const fx = Math.sin(this.yaw);

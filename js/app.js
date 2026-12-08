@@ -2,7 +2,7 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208c';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208d';
 import {
   CATALOG,
   DEFAULT_SAMPLE_IDS,
@@ -10,11 +10,11 @@ import {
   LARGE_TRIP_IDS,
   createCustomItem,
   getCatalogItem,
-} from './data.js?v=20261208c';
-import { StoreMapRenderer } from './map.js?v=20261208c';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208c';
-import { Store3DEngine } from './store3d.js?v=20261208c';
-import { SessionTelemetry } from './telemetry.js?v=20261208c';
+} from './data.js?v=20261208d';
+import { StoreMapRenderer } from './map.js?v=20261208d';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208d';
+import { Store3DEngine } from './store3d.js?v=20261208d';
+import { SessionTelemetry } from './telemetry.js?v=20261208d';
 
 const telemetry = new SessionTelemetry();
 
@@ -88,10 +88,12 @@ const els = {
   cartStage: document.getElementById('cart-stage'),
   handlebarMiniTablet: document.getElementById('handlebar-mini-tablet'),
   miniProgressCount: document.getElementById('mini-progress-count'),
+  embeddedMiniList: document.getElementById('embedded-mini-list'),
+  miniMapCart: document.getElementById('mini-map-cart'),
+  miniMapTarget: document.getElementById('mini-map-target'),
   miniStopBadge: document.getElementById('mini-stop-badge'),
   miniStopName: document.getElementById('mini-stop-name'),
   miniStopLoc: document.getElementById('mini-stop-loc'),
-  miniProgressFill: document.getElementById('mini-progress-fill'),
   // Tablet chrome & views
   stepScan: document.getElementById('step-scan'),
   stepMap: document.getElementById('step-map'),
@@ -546,22 +548,48 @@ function getMapRenderState() {
   };
 }
 
+function updateHandlebarMiniCartDot() {
+  if (!els.miniMapCart) return;
+  els.miniMapCart.setAttribute('cx', state.cartPos.x.toFixed(1));
+  els.miniMapCart.setAttribute('cy', state.cartPos.y.toFixed(1));
+}
+
 function renderHandlebarMiniTablet() {
   if (!els.miniProgressCount || !els.miniStopBadge || !els.miniStopName || !els.miniStopLoc) return;
 
   const total = state.items.length;
   const packed = state.items.filter((i) => state.packedIds.has(i.id)).length;
   els.miniProgressCount.textContent = `${packed}/${total}`;
+  updateHandlebarMiniCartDot();
 
-  if (els.miniProgressFill) {
-    const pct = total > 0 ? Math.round((packed / total) * 100) : 0;
-    els.miniProgressFill.style.width = `${pct}%`;
+  // Render live 3-item miniature landscape list matching the active scroll position
+  if (els.embeddedMiniList) {
+    const activeIdx = Math.max(
+      0,
+      state.items.findIndex((i) => i.id === state.selectedId || !state.packedIds.has(i.id))
+    );
+    const startIdx = Math.max(0, Math.min(activeIdx - 1, Math.max(0, state.items.length - 3)));
+    const visibleSlice = state.items.slice(startIdx, startIdx + 3);
+    els.embeddedMiniList.innerHTML = visibleSlice
+      .map((it, offset) => {
+        const realIdx = startIdx + offset;
+        const isSel = it.id === state.selectedId;
+        const isDone = state.packedIds.has(it.id);
+        return `
+          <span class="emb-list-row${isSel ? ' is-sel' : ''}${isDone ? ' is-done' : ''}">
+            <span class="emb-list-num">${isDone ? '✓' : realIdx + 1}</span>
+            <span class="emb-list-name">${escapeHtml(it.name)}</span>
+          </span>
+        `;
+      })
+      .join('');
   }
 
   if (total > 0 && packed === total) {
     els.miniStopBadge.textContent = '✓';
-    els.miniStopName.textContent = 'All items collected';
+    els.miniStopName.textContent = 'All collected';
     els.miniStopLoc.textContent = 'Trip complete';
+    if (els.miniMapTarget) els.miniMapTarget.setAttribute('opacity', '0');
     return;
   }
 
@@ -571,6 +599,7 @@ function renderHandlebarMiniTablet() {
     els.miniStopBadge.textContent = '–';
     els.miniStopName.textContent = 'No items';
     els.miniStopLoc.textContent = 'Add items';
+    if (els.miniMapTarget) els.miniMapTarget.setAttribute('opacity', '0');
     return;
   }
 
@@ -578,6 +607,11 @@ function renderHandlebarMiniTablet() {
   els.miniStopBadge.textContent = String(displayIdx >= 0 ? displayIdx + 1 : 1);
   els.miniStopName.textContent = item.name;
   els.miniStopLoc.textContent = item.shortLocation;
+  if (els.miniMapTarget) {
+    els.miniMapTarget.setAttribute('opacity', '1');
+    els.miniMapTarget.setAttribute('cx', String(item.pin?.x ?? item.accessPoint.x));
+    els.miniMapTarget.setAttribute('cy', String(item.pin?.y ?? item.accessPoint.y));
+  }
 }
 
 function renderMapAndDetail() {
@@ -963,6 +997,7 @@ function init3DEngine() {
       if (mapRenderer) {
         mapRenderer.updateCartPose(state.cartPos, state.cartYaw);
       }
+      updateHandlebarMiniCartDot();
     },
     onNearbyChange: (nearby) => {
       state.nearbyInteraction = nearby;
@@ -992,7 +1027,7 @@ function bindEvents() {
     els.cartStage.classList.remove('is-linked-pulse');
     void els.cartStage.offsetWidth;
     els.cartStage.classList.add('is-linked-pulse');
-    showToast('Enlarged cart handlebar screen is shown on the right for readability');
+    showToast('Enlarged landscape handlebar screen is shown below for readability');
   });
 
   els.btnCloseBasket.addEventListener('click', closeAllModals);
