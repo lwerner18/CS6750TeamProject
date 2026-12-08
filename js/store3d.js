@@ -1469,7 +1469,7 @@ export class Store3DEngine {
       const dx = e.clientX - this.lastPointerX;
       if (Math.abs(dx) > 3) this.pointerMoved = true;
       this.lastPointerX = e.clientX;
-      this.yaw -= dx * 0.0036;
+      this.yaw -= dx * 0.0046;
       this.notifyPose();
     });
 
@@ -1606,16 +1606,16 @@ export class Store3DEngine {
     fwdInput = Math.max(-1, Math.min(1, fwdInput));
     turnInput = Math.max(-1, Math.min(1, turnInput));
 
-    // Realistic relaxed shopping-cart pushing speed & smooth steering weight
-    const maxSpeedForward = 2.05; // m/s (~4.6 mph gentle brisk walk)
-    const maxSpeedReverse = 1.3;  // m/s
-    const maxTurn = 1.4;          // rad/s
+    // Brisk, responsive shopping-cart speed & agile cornering
+    const maxSpeedForward = 2.85; // m/s
+    const maxSpeedReverse = 1.75; // m/s
+    const maxTurn = 1.85;         // rad/s
 
     const targetSpeed = fwdInput >= 0 ? fwdInput * maxSpeedForward : fwdInput * maxSpeedReverse;
     const targetTurn = turnInput * maxTurn;
 
-    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 7.0);
-    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 8.5);
+    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 9.5);
+    this.turnVel += (targetTurn - this.turnVel) * Math.min(1, dt * 11.5);
 
     let moved = false;
     if (Math.abs(this.turnVel) > 0.002) {

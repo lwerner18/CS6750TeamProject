@@ -205,6 +205,7 @@ function setTabletFocused(focused) {
   telemetry.log('tablet_focus_toggled', { focused });
   renderLayoutPosture();
   renderNearbyPrompt();
+  scrollActiveGroceryRowIntoView(true);
   sync3DActiveState();
 }
 
@@ -351,7 +352,10 @@ function removeItemFromList(itemId) {
 }
 
 function renderGroceryList() {
+  const prevScrollTop = els.groceryList.scrollTop;
   els.groceryList.innerHTML = '';
+  let selectedRowEl = null;
+
   state.items.forEach((item, idx) => {
     const isSelected = state.selectedId === item.id;
     const isPacked = state.packedIds.has(item.id);
@@ -387,8 +391,16 @@ function renderGroceryList() {
       togglePackItem(item.id);
     });
 
+    if (isSelected) {
+      selectedRowEl = row;
+    }
+
     els.groceryList.appendChild(row);
   });
+
+  // Restore previous scroll offset before smoothly scrolling to keep the active & upcoming items visible
+  els.groceryList.scrollTop = prevScrollTop;
+  scrollActiveGroceryRowIntoView(false, selectedRowEl);
 
   const packedCount = state.items.filter((i) => state.packedIds.has(i.id)).length;
   const totalCount = state.items.length;
@@ -396,6 +408,36 @@ function renderGroceryList() {
     totalCount > 0 && packedCount === totalCount
       ? `<strong>${packedCount}</strong> of ${totalCount} in cart · All done!`
       : `<strong>${packedCount}</strong> of ${totalCount} in cart · Tick again to undo`;
+}
+
+function scrollActiveGroceryRowIntoView(instant = false, rowOverride = null) {
+  requestAnimationFrame(() => {
+    const container = els.groceryList;
+    if (!container || container.clientHeight === 0) return;
+
+    const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+    if (maxScroll === 0) return;
+
+    const activeRow =
+      rowOverride ||
+      container.querySelector('.grocery-row.is-selected') ||
+      container.querySelector('.grocery-row:not(.is-packed)');
+
+    if (!activeRow) {
+      // All items checked off: gently keep the end of the list visible
+      container.scrollTo({ top: maxScroll, behavior: instant ? 'auto' : 'smooth' });
+      return;
+    }
+
+    // Keep 1 completed item above the active row for context while revealing upcoming items below
+    const contextAbove = activeRow.offsetHeight + 4;
+    const idealTop = Math.min(maxScroll, Math.max(0, activeRow.offsetTop - contextAbove));
+
+    container.scrollTo({
+      top: idealTop,
+      behavior: instant ? 'auto' : 'smooth',
+    });
+  });
 }
 
 function selectItem(itemId, source = 'list') {
