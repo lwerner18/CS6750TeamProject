@@ -1636,7 +1636,56 @@ input {
 .grocery-row-meta { font-size: 10.5px; color: var(--text-muted); }
 .grocery-check-btn { appearance: none; width: 19px; height: 19px; border-radius: 5px; border: 1.5px solid #b5bdb7; background: #ffffff; color: #ffffff; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .grocery-check-btn.is-checked { background: var(--forest-dark); border-color: var(--forest-dark); }
-.grocery-list-footer { margin-top: 6px; padding: 8px 6px 0; border-top: 1px solid #f1f2ec; font-size: 11px; color: var(--text-muted); flex-shrink: 0; }
+
+.map-add-item-form {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f1f2ec;
+  flex-shrink: 0;
+}
+
+.map-add-item-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #dfe2da;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  background: #fafaf7;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.map-add-item-input::placeholder {
+  color: #8f9993;
+}
+
+.map-add-item-input:focus {
+  border-color: var(--forest-dark);
+  background: #ffffff;
+}
+
+.map-add-item-btn {
+  appearance: none;
+  border: none;
+  background: var(--forest-dark);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.map-add-item-btn:hover {
+  background: var(--forest-hover);
+}
+
+.grocery-list-footer { margin-top: 5px; padding: 5px 6px 0; border-top: 1px solid #f1f2ec; font-size: 11px; color: var(--text-muted); flex-shrink: 0; }
 .grocery-list-footer strong { color: var(--text-primary); }
 
 .map-panel-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }

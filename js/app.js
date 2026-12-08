@@ -2,7 +2,7 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208d';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208e';
 import {
   CATALOG,
   DEFAULT_SAMPLE_IDS,
@@ -10,11 +10,11 @@ import {
   LARGE_TRIP_IDS,
   createCustomItem,
   getCatalogItem,
-} from './data.js?v=20261208d';
-import { StoreMapRenderer } from './map.js?v=20261208d';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208d';
-import { Store3DEngine } from './store3d.js?v=20261208d';
-import { SessionTelemetry } from './telemetry.js?v=20261208d';
+} from './data.js?v=20261208e';
+import { StoreMapRenderer } from './map.js?v=20261208e';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208e';
+import { Store3DEngine } from './store3d.js?v=20261208e';
+import { SessionTelemetry } from './telemetry.js?v=20261208e';
 
 const telemetry = new SessionTelemetry();
 
@@ -112,6 +112,8 @@ const els = {
   btnOpenMap: document.getElementById('btn-open-map'),
   btnReviewList: document.getElementById('btn-review-list'),
   groceryList: document.getElementById('grocery-list-items'),
+  mapAddItemForm: document.getElementById('map-add-item-form'),
+  mapAddItemInput: document.getElementById('map-add-item-input'),
   listFooter: document.getElementById('list-footer-summary'),
   mapContainer: document.getElementById('store-map-canvas'),
   detailCard: document.getElementById('item-detail-card'),
@@ -153,7 +155,9 @@ function isAnyModalOpen() {
 
 function sync3DActiveState() {
   if (!store3d) return;
-  const shouldDrive = state.view === 'map' && !state.tabletFocused && !isAnyModalOpen();
+  const typingInInput = document.activeElement?.tagName === 'INPUT';
+  const shouldDrive =
+    state.view === 'map' && !state.tabletFocused && !isAnyModalOpen() && !typingInInput;
   store3d.setActive(shouldDrive);
 }
 
@@ -375,20 +379,65 @@ function renderReviewScreen() {
   els.btnOpenMap.disabled = state.items.length === 0;
 }
 
-function addItemToList(item) {
-  if (state.items.some((i) => i.id === item.id)) return;
-  state.items.push(item);
-  reoptimizeRemainingItems();
-  const firstUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
-  if (!state.selectedId || state.packedIds.has(state.selectedId)) {
-    state.selectedId = firstUnpacked?.id || state.items[0]?.id || null;
-  } else if (state.packedIds.size === 0) {
-    // Before shopping begins, always target the first stop along the newly optimized route
-    state.selectedId = state.items[0]?.id || null;
+function resolveAndAddItemName(rawName, source = 'review') {
+  const raw = String(rawName || '').trim();
+  if (!raw) return;
+
+  const lower = raw.toLowerCase();
+  const existingOnList = state.items.find((i) => i.name.toLowerCase() === lower);
+  if (existingOnList) {
+    selectItem(existingOnList.id, source);
+    showToast(`${existingOnList.name} is already on your list (${existingOnList.shortLocation})`);
+    return;
   }
-  telemetry.log('list_item_added', { itemId: item.id, name: item.name, location: item.shortLocation });
+
+  const existingCatalog = CATALOG.find(
+    (c) => c.name.toLowerCase() === lower || c.name.toLowerCase().includes(lower)
+  );
+  const alreadyInList = existingCatalog && state.items.some((i) => i.id === existingCatalog.id);
+  if (alreadyInList) {
+    selectItem(existingCatalog.id, source);
+    showToast(`${existingCatalog.name} is already on your list (${existingCatalog.shortLocation})`);
+    return;
+  }
+
+  const toAdd = existingCatalog ? { ...existingCatalog } : createCustomItem(raw);
+  addItemToList(toAdd, source);
+}
+
+function addItemToList(item, source = 'review') {
+  if (state.items.some((i) => i.id === item.id)) return;
+  clearTimeout(tripCompleteTimer);
+  state.items.push(item);
+
+  // When adding mid-trip on Store Map, slot it smoothly into your route from your current cart position & heading!
+  if (state.view === 'map') {
+    reoptimizeRemainingItems(state.cartPos, yawToCardinalDir(state.cartYaw));
+  } else {
+    reoptimizeRemainingItems();
+  }
+
+  const firstUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
+  if (!state.selectedId || state.packedIds.has(state.selectedId) || state.packedIds.size === 0) {
+    state.selectedId = firstUnpacked?.id || state.items[0]?.id || null;
+  } else if (firstUnpacked?.id === item.id) {
+    // New item is now the closest/next stop along the route — target it immediately!
+    state.selectedId = item.id;
+  }
+
+  telemetry.log('list_item_added', {
+    itemId: item.id,
+    name: item.name,
+    location: item.shortLocation,
+    source,
+  });
   store3d?.refreshNearby();
   renderAll();
+
+  if (source === 'map') {
+    const newIdx = state.items.findIndex((i) => i.id === item.id);
+    showToast(`Added ${item.name} (#${newIdx + 1} · ${item.shortLocation}) to your route`);
+  }
 }
 
 function removeItemFromList(itemId) {
@@ -1068,16 +1117,31 @@ function bindEvents() {
 
   els.customItemForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const raw = els.customItemInput.value.trim();
-    if (!raw) return;
-    const lower = raw.toLowerCase();
-    const existingCatalog = CATALOG.find(
-      (c) => c.name.toLowerCase() === lower || c.name.toLowerCase().includes(lower)
-    );
-    const alreadyInList = existingCatalog && state.items.some((i) => i.id === existingCatalog.id);
-    const toAdd = existingCatalog && !alreadyInList ? { ...existingCatalog } : createCustomItem(raw);
-    addItemToList(toAdd);
+    resolveAndAddItemName(els.customItemInput.value, 'review');
     els.customItemInput.value = '';
+  });
+
+  els.mapAddItemForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    resolveAndAddItemName(els.mapAddItemInput.value, 'map');
+    els.mapAddItemInput.value = '';
+    els.mapAddItemInput.blur();
+    sync3DActiveState();
+  });
+
+  els.mapAddItemInput?.addEventListener('focus', () => {
+    sync3DActiveState();
+  });
+
+  els.mapAddItemInput?.addEventListener('blur', () => {
+    sync3DActiveState();
+  });
+
+  els.mapAddItemInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      els.mapAddItemInput.blur();
+    }
   });
 
   window.addEventListener('keydown', (e) => {
