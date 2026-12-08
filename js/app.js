@@ -73,6 +73,14 @@ const els = {
   basketModal: document.getElementById('basket-modal'),
   basketModalBody: document.getElementById('basket-modal-body'),
   btnCloseBasket: document.getElementById('btn-close-basket'),
+  tripCompleteModal: document.getElementById('trip-complete-modal'),
+  tripCompleteSub: document.getElementById('trip-complete-sub'),
+  tripCompleteBasket: document.getElementById('trip-complete-basket'),
+  statItemsGrabbed: document.getElementById('stat-items-grabbed'),
+  statDistance: document.getElementById('stat-distance'),
+  statElapsed: document.getElementById('stat-elapsed'),
+  btnRestartSim: document.getElementById('btn-restart-sim'),
+  btnShopAgainSame: document.getElementById('btn-shop-again-same'),
   // Test controls
   controlsToggle: document.getElementById('demo-controls-toggle'),
   controlsPanel: document.getElementById('demo-controls-panel'),
@@ -89,10 +97,12 @@ const els = {
 let mapRenderer = null;
 let store3d = null;
 let toastTimer = null;
+let tripCompleteTimer = null;
+let shoppingStartedAt = null;
 let cartBobPhase = 0;
 
 function isAnyModalOpen() {
-  return !els.basketModal.hidden;
+  return !els.basketModal.hidden || !els.tripCompleteModal.hidden;
 }
 
 function sync3DActiveState() {
@@ -191,6 +201,7 @@ function loadPreset(presetName, { logReset = true } = {}) {
   if (logReset) {
     telemetry.reset(presetName);
   }
+  shoppingStartedAt = presetName === 'midshop' ? Date.now() : null;
 
   renderAll();
   sync3DActiveState();
@@ -199,6 +210,9 @@ function loadPreset(presetName, { logReset = true } = {}) {
 function setView(nextView) {
   state.view = nextView;
   state.tabletFocused = nextView !== 'map';
+  if (nextView === 'map' && !shoppingStartedAt) {
+    shoppingStartedAt = Date.now();
+  }
   telemetry.log('view_change', { view: nextView });
   renderAll();
   sync3DActiveState();
@@ -460,13 +474,17 @@ function togglePackItem(itemId) {
   }
 
   const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
-  if (remainingUnpacked.length === 0) {
+  if (remainingUnpacked.length === 0 && state.items.length > 0) {
     state.selectedId = null;
     showToast('All items on your list are in the cart!');
-  } else if (willPack && state.selectedId === itemId) {
-    state.selectedId = remainingUnpacked[0].id;
-  } else if (!willPack && !state.selectedId) {
-    state.selectedId = itemId;
+    scheduleTripComplete();
+  } else {
+    clearTimeout(tripCompleteTimer);
+    if (willPack && state.selectedId === itemId) {
+      state.selectedId = remainingUnpacked[0].id;
+    } else if (!willPack && !state.selectedId) {
+      state.selectedId = itemId;
+    }
   }
 
   renderGroceryList();
@@ -595,9 +613,10 @@ function addNearbyItemToCart(item) {
     }
 
     const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
-    if (remainingUnpacked.length === 0) {
+    if (remainingUnpacked.length === 0 && state.items.length > 0) {
       state.selectedId = null;
-      showToast(`Added ${item.name} — all items on your list are in the cart!`);
+      showToast(`Added ${item.name} — all items collected!`);
+      scheduleTripComplete();
     } else {
       const nextStop = remainingUnpacked[0];
       state.selectedId = nextStop.id;
@@ -711,8 +730,89 @@ function renderBasketModalBody() {
   els.basketModalBody.appendChild(foot);
 }
 
-function closeAllModals() {
+function formatDuration(totalSec) {
+  const sec = Math.max(0, Math.round(totalSec));
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
+
+function scheduleTripComplete() {
+  clearTimeout(tripCompleteTimer);
+  tripCompleteTimer = setTimeout(() => {
+    const allCollected =
+      state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
+    if (allCollected) {
+      openTripCompleteModal();
+    }
+  }, 520);
+}
+
+function openTripCompleteModal() {
+  clearTimeout(toastTimer);
+  els.shopToast.hidden = true;
   els.basketModal.hidden = true;
+
+  const summary = telemetry.getSummary();
+  const shoppingSec = shoppingStartedAt
+    ? Math.max(1, Math.round((Date.now() - shoppingStartedAt) / 1000))
+    : summary.elapsedSec;
+  const totalCount = state.items.length;
+
+  els.tripCompleteSub.textContent = `All ${totalCount} ${totalCount === 1 ? 'item' : 'items'} on your list are in Smart Cart 024.`;
+  els.statItemsGrabbed.textContent = `${totalCount} / ${totalCount}`;
+  els.statDistance.textContent = `${Math.round(summary.distanceM)} m`;
+  els.statElapsed.textContent = formatDuration(shoppingSec);
+
+  els.tripCompleteBasket.innerHTML = '';
+  state.items.slice(0, 12).forEach((item) => {
+    const slot = document.createElement('div');
+    slot.className = 'trip-complete-basket-item';
+    slot.title = item.name;
+    slot.innerHTML = renderBasketItemArtwork(item);
+    els.tripCompleteBasket.appendChild(slot);
+  });
+
+  telemetry.log('simulation_completed', {
+    itemCount: totalCount,
+    distanceM: summary.distanceM,
+    shoppingSec,
+  });
+
+  els.tripCompleteModal.hidden = false;
+  renderNearbyPrompt();
+  renderDemoControls();
+  sync3DActiveState();
+}
+
+function restartSameList() {
+  clearTimeout(tripCompleteTimer);
+  state.packedIds = new Set();
+  state.basket = [];
+  state.items = optimizeShoppingOrder(state.items, ENTRANCE_POS, 0);
+  state.selectedId = state.items[0]?.id ?? null;
+  state.view = 'map';
+  state.tabletFocused = false;
+  closeAllModals();
+
+  if (store3d) {
+    store3d.resetToEntrance();
+    const pose = store3d.getMapPose();
+    state.cartPos = { x: pose.x, y: pose.y };
+    state.cartYaw = pose.yaw;
+    store3d.refreshNearby();
+  }
+
+  telemetry.reset(state.preset);
+  shoppingStartedAt = Date.now();
+  renderAll();
+  sync3DActiveState();
+}
+
+function closeAllModals() {
+  clearTimeout(tripCompleteTimer);
+  els.basketModal.hidden = true;
+  els.tripCompleteModal.hidden = true;
   renderNearbyPrompt();
   sync3DActiveState();
 }
@@ -813,6 +913,11 @@ function bindEvents() {
     if (e.target === els.basketModal) closeAllModals();
   });
 
+  els.btnRestartSim.addEventListener('click', () => {
+    loadPreset(state.preset === 'large' ? 'large' : 'fresh');
+  });
+  els.btnShopAgainSame.addEventListener('click', restartSameList);
+
   const activeSteer = { up: false, down: false, left: false, right: false };
   const updatePad = () => {
     const fwd = (activeSteer.up ? 1 : 0) - (activeSteer.down ? 1 : 0);
@@ -856,9 +961,11 @@ function bindEvents() {
   window.addEventListener('keydown', (e) => {
     if (document.activeElement?.tagName === 'INPUT') return;
 
-    if (e.key === 'Escape' && isAnyModalOpen()) {
+    if (e.key === 'Escape' && !els.basketModal.hidden) {
       e.preventDefault();
-      closeAllModals();
+      els.basketModal.hidden = true;
+      renderNearbyPrompt();
+      sync3DActiveState();
       return;
     }
 
