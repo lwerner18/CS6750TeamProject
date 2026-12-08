@@ -60,7 +60,6 @@ const els = {
   btnScanSample: document.getElementById('btn-scan-sample'),
   reviewList: document.getElementById('review-items-list'),
   reviewCount: document.getElementById('review-count-label'),
-  catalogChips: document.getElementById('catalog-quick-add'),
   customItemForm: document.getElementById('custom-item-form'),
   customItemInput: document.getElementById('custom-item-input'),
   btnBackToScan: document.getElementById('btn-back-to-scan'),
@@ -313,17 +312,6 @@ function renderReviewScreen() {
     els.reviewList.appendChild(row);
   });
 
-  const existingIds = new Set(state.items.map((i) => i.id));
-  const suggestions = CATALOG.filter((c) => !existingIds.has(c.id)).slice(0, 8);
-  els.catalogChips.innerHTML = '';
-  for (const sug of suggestions) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'catalog-chip';
-    chip.innerHTML = `<span class="chip-plus">+</span> ${escapeHtml(sug.name)} <span class="chip-loc">${escapeHtml(sug.shortLocation)}</span>`;
-    chip.addEventListener('click', () => addItemToList({ ...sug }));
-    els.catalogChips.appendChild(chip);
-  }
   els.btnOpenMap.disabled = state.items.length === 0;
 }
 
