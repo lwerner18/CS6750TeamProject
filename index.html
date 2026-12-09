@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261208f" />
+  <link rel="stylesheet" href="styles.css?v=20261208g" />
 </head>
 <body>
   <main id="sim-shell" class="sim-shell is-tablet-focused">
@@ -391,23 +391,16 @@
 
                 <aside class="white-card review-add-card">
                   <h2 class="card-title">Add an item</h2>
-                  <p class="card-subtitle">Search Greenway Market’s catalog — only items we carry can be added.</p>
+                  <p class="card-subtitle">Type anything else you forgot to write on your list.</p>
 
-                  <form id="custom-item-form" class="custom-item-form typeahead-form">
-                    <div class="typeahead-field">
-                      <input
-                        type="text"
-                        id="custom-item-input"
-                        class="custom-item-input"
-                        placeholder="Search catalog (coffee, eggs…)"
-                        autocomplete="off"
-                        role="combobox"
-                        aria-autocomplete="list"
-                        aria-expanded="false"
-                        aria-controls="custom-item-suggestions"
-                      />
-                      <div id="custom-item-suggestions" class="typeahead-menu" role="listbox" hidden></div>
-                    </div>
+                  <form id="custom-item-form" class="custom-item-form">
+                    <input
+                      type="text"
+                      id="custom-item-input"
+                      class="custom-item-input"
+                      placeholder="e.g. Cheddar cheese, coffee..."
+                      autocomplete="off"
+                    />
                     <button type="submit" class="custom-add-btn">Add</button>
                   </form>
 
@@ -442,21 +435,14 @@
 
                   <div id="grocery-list-items" class="grocery-list-items"></div>
 
-                  <form id="map-add-item-form" class="map-add-item-form typeahead-form" aria-label="Add item to grocery list">
-                    <div class="typeahead-field">
-                      <input
-                        type="text"
-                        id="map-add-item-input"
-                        class="map-add-item-input"
-                        placeholder="+ Search catalog (coffee, eggs…)"
-                        autocomplete="off"
-                        role="combobox"
-                        aria-autocomplete="list"
-                        aria-expanded="false"
-                        aria-controls="map-add-item-suggestions"
-                      />
-                      <div id="map-add-item-suggestions" class="typeahead-menu" role="listbox" hidden></div>
-                    </div>
+                  <form id="map-add-item-form" class="map-add-item-form" aria-label="Add item to grocery list">
+                    <input
+                      type="text"
+                      id="map-add-item-input"
+                      class="map-add-item-input"
+                      placeholder="+ Add an item (e.g. cheese, eggs)..."
+                      autocomplete="off"
+                    />
                     <button type="submit" class="map-add-item-btn">Add</button>
                   </form>
 
@@ -660,6 +646,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261208f"></script>
+  <script type="module" src="js/app.js?v=20261208g"></script>
 </body>
 </html>

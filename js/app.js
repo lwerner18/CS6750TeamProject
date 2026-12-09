@@ -2,22 +2,23 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208f';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208g';
 import {
   DEFAULT_PAPER_NAMES,
   DEFAULT_SAMPLE_IDS,
   ENTRANCE_POS,
   LARGE_TRIP_IDS,
+  createCustomItem,
   getCatalogItem,
   isRoutableItem,
   matchCatalogItem,
   matchPaperList,
   searchCatalog,
-} from './data.js?v=20261208f';
-import { StoreMapRenderer } from './map.js?v=20261208f';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208f';
-import { Store3DEngine } from './store3d.js?v=20261208f';
-import { SessionTelemetry } from './telemetry.js?v=20261208f';
+} from './data.js?v=20261208g';
+import { StoreMapRenderer } from './map.js?v=20261208g';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208g';
+import { Store3DEngine } from './store3d.js?v=20261208g';
+import { SessionTelemetry } from './telemetry.js?v=20261208g';
 
 const telemetry = new SessionTelemetry();
 
@@ -111,14 +112,12 @@ const els = {
   reviewCount: document.getElementById('review-count-label'),
   customItemForm: document.getElementById('custom-item-form'),
   customItemInput: document.getElementById('custom-item-input'),
-  customItemSuggestions: document.getElementById('custom-item-suggestions'),
   btnBackToScan: document.getElementById('btn-back-to-scan'),
   btnOpenMap: document.getElementById('btn-open-map'),
   btnReviewList: document.getElementById('btn-review-list'),
   groceryList: document.getElementById('grocery-list-items'),
   mapAddItemForm: document.getElementById('map-add-item-form'),
   mapAddItemInput: document.getElementById('map-add-item-input'),
-  mapAddItemSuggestions: document.getElementById('map-add-item-suggestions'),
   listFooter: document.getElementById('list-footer-summary'),
   mapContainer: document.getElementById('store-map-canvas'),
   detailCard: document.getElementById('item-detail-card'),
@@ -447,22 +446,27 @@ function resolveAndAddItemName(rawName, source = 'review') {
   const raw = String(rawName || '').trim();
   if (!raw) return false;
 
-  const exactOrAlias = matchCatalogItem(raw);
-  const fuzzy = exactOrAlias ? [] : searchCatalog(raw, { excludeIds: state.items.map((i) => i.id), limit: 1 });
-  const catalogHit = exactOrAlias || fuzzy[0] || null;
-
-  if (!catalogHit) {
-    showToast(`“${raw}” isn’t carried at Greenway Market — pick a catalog item`);
+  const lower = raw.toLowerCase();
+  const existingOnList = state.items.find((i) => i.name.toLowerCase() === lower);
+  if (existingOnList) {
+    if (isRoutableItem(existingOnList)) selectItem(existingOnList.id, source);
+    showToast(`${existingOnList.name} is already on your list (${existingOnList.shortLocation})`);
     return false;
   }
 
-  if (state.items.some((i) => i.id === catalogHit.id)) {
-    if (isRoutableItem(catalogHit)) selectItem(catalogHit.id, source);
-    showToast(`${catalogHit.name} is already on your list (${catalogHit.shortLocation})`);
-    return false;
+  const catalogHit = matchCatalogItem(raw);
+  if (catalogHit) {
+    if (state.items.some((i) => i.id === catalogHit.id)) {
+      selectItem(catalogHit.id, source);
+      showToast(`${catalogHit.name} is already on your list (${catalogHit.shortLocation})`);
+      return false;
+    }
+    addItemToList({ ...catalogHit, available: true }, source);
+    return true;
   }
 
-  addItemToList({ ...catalogHit, available: true }, source);
+  // Free text: invent a plausible aisle placement so anything can be added
+  addItemToList(createCustomItem(raw), source);
   return true;
 }
 
@@ -1139,115 +1143,6 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function attachCatalogTypeahead({ form, input, menu, source, onSettled = null }) {
-  if (!form || !input || !menu) return;
-
-  let activeIndex = -1;
-  let results = [];
-
-  const hideMenu = () => {
-    menu.hidden = true;
-    menu.innerHTML = '';
-    activeIndex = -1;
-    results = [];
-    input.setAttribute('aria-expanded', 'false');
-  };
-
-  const renderMenu = () => {
-    menu.innerHTML = '';
-    if (!results.length) {
-      if (input.value.trim()) {
-        menu.innerHTML = `<div class="typeahead-empty">No match in Greenway Market</div>`;
-        menu.hidden = false;
-        input.setAttribute('aria-expanded', 'true');
-      } else {
-        hideMenu();
-      }
-      return;
-    }
-
-    results.forEach((item, idx) => {
-      const option = document.createElement('button');
-      option.type = 'button';
-      option.className = `typeahead-option${idx === activeIndex ? ' is-active' : ''}`;
-      option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', String(idx === activeIndex));
-      option.innerHTML = `
-        <span class="typeahead-option-name">${escapeHtml(item.name)}</span>
-        <span class="typeahead-option-meta">${escapeHtml(item.shortLocation)}</span>
-      `;
-      option.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        commitItem(item);
-      });
-      menu.appendChild(option);
-    });
-    menu.hidden = false;
-    input.setAttribute('aria-expanded', 'true');
-  };
-
-  const refresh = () => {
-    results = searchCatalog(input.value, {
-      excludeIds: state.items.map((i) => i.id),
-      limit: 6,
-    });
-    activeIndex = results.length ? 0 : -1;
-    renderMenu();
-  };
-
-  const commitItem = (item) => {
-    hideMenu();
-    input.value = '';
-    addItemToList({ ...item, available: true }, source);
-    onSettled?.();
-  };
-
-  const commitFromInput = () => {
-    const ok = resolveAndAddItemName(input.value, source);
-    if (ok) {
-      hideMenu();
-      input.value = '';
-      onSettled?.();
-    } else {
-      refresh();
-    }
-  };
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (activeIndex >= 0 && results[activeIndex]) {
-      commitItem(results[activeIndex]);
-    } else {
-      commitFromInput();
-    }
-  });
-
-  input.addEventListener('input', refresh);
-  input.addEventListener('focus', refresh);
-
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') {
-      if (!results.length) return;
-      e.preventDefault();
-      activeIndex = (activeIndex + 1) % results.length;
-      renderMenu();
-    } else if (e.key === 'ArrowUp') {
-      if (!results.length) return;
-      e.preventDefault();
-      activeIndex = (activeIndex - 1 + results.length) % results.length;
-      renderMenu();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      hideMenu();
-      input.blur();
-    }
-  });
-
-  input.addEventListener('blur', () => {
-    setTimeout(hideMenu, 120);
-  });
-}
-
 function updateCartRigMotion(speed = 0, turnVel = 0) {
   if (Math.abs(speed) > 0.08) {
     cartBobPhase += Math.min(Math.abs(speed), 4.6) * 0.035;
@@ -1340,22 +1235,18 @@ function bindEvents() {
     btn.addEventListener('pointercancel', release);
   });
 
-  attachCatalogTypeahead({
-    form: els.customItemForm,
-    input: els.customItemInput,
-    menu: els.customItemSuggestions,
-    source: 'review',
+  els.customItemForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    resolveAndAddItemName(els.customItemInput.value, 'review');
+    els.customItemInput.value = '';
   });
 
-  attachCatalogTypeahead({
-    form: els.mapAddItemForm,
-    input: els.mapAddItemInput,
-    menu: els.mapAddItemSuggestions,
-    source: 'map',
-    onSettled: () => {
-      els.mapAddItemInput?.blur();
-      sync3DActiveState();
-    },
+  els.mapAddItemForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    resolveAndAddItemName(els.mapAddItemInput.value, 'map');
+    els.mapAddItemInput.value = '';
+    els.mapAddItemInput.blur();
+    sync3DActiveState();
   });
 
   els.mapAddItemInput?.addEventListener('focus', () => {
@@ -1363,8 +1254,14 @@ function bindEvents() {
   });
 
   els.mapAddItemInput?.addEventListener('blur', () => {
-    // Delay so suggestion mousedown can fire first
-    setTimeout(() => sync3DActiveState(), 120);
+    sync3DActiveState();
+  });
+
+  els.mapAddItemInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      els.mapAddItemInput.blur();
+    }
   });
 
   window.addEventListener('keydown', (e) => {

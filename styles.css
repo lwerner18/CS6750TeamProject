@@ -1603,25 +1603,10 @@ input {
 .review-remove-btn { appearance: none; border: none; background: transparent; color: #9ba39e; font-size: 18px; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; }
 .review-remove-btn:hover { background: #f0ecec; color: #a13a3a; }
 
-.custom-item-form { display: flex; gap: 8px; margin-top: 12px; align-items: stretch; }
-.custom-item-input { width: 100%; border: 1px solid #dfe2da; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; background: #fafaf7; outline: none; }
+.custom-item-form { display: flex; gap: 8px; margin-top: 12px; }
+.custom-item-input { flex: 1; border: 1px solid #dfe2da; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; background: #fafaf7; outline: none; }
 .custom-item-input:focus { border-color: var(--forest-dark); background: #ffffff; }
 .custom-add-btn { appearance: none; border: none; background: var(--forest-dark); color: #ffffff; font-size: 12.5px; font-weight: 600; padding: 0 14px; border-radius: 10px; cursor: pointer; }
-
-.typeahead-field { position: relative; flex: 1; min-width: 0; }
-.typeahead-menu {
-  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40;
-  background: #ffffff; border: 1px solid #dce1d6; border-radius: 10px;
-  box-shadow: 0 12px 28px rgba(18, 28, 22, 0.16); overflow: hidden; max-height: 220px; overflow-y: auto;
-}
-.typeahead-option {
-  appearance: none; width: 100%; border: none; background: #ffffff; text-align: left;
-  padding: 8px 10px; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-}
-.typeahead-option:hover, .typeahead-option.is-active { background: var(--sage-selected); }
-.typeahead-option-name { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
-.typeahead-option-meta { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
-.typeahead-empty { padding: 10px 12px; font-size: 12px; color: #8a4b1f; background: #fbf7f1; }
 .quick-add-label { margin-top: 14px; margin-bottom: 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.07em; color: var(--text-muted); }
 .catalog-quick-add { display: flex; flex-wrap: wrap; gap: 6px; overflow-y: auto; }
 .catalog-chip { appearance: none; border: 1px solid #e4e7df; background: #f9faf6; color: var(--text-primary); font-size: 11px; font-weight: 500; padding: 5px 9px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
@@ -1676,11 +1661,10 @@ input {
   padding-top: 6px;
   border-top: 1px solid #f1f2ec;
   flex-shrink: 0;
-  align-items: stretch;
 }
 
 .map-add-item-input {
-  width: 100%;
+  flex: 1;
   min-width: 0;
   border: 1px solid #dfe2da;
   border-radius: 8px;
