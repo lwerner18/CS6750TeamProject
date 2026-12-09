@@ -386,6 +386,17 @@ export const DEFAULT_SAMPLE_IDS = [
   'greek-yogurt',
 ];
 
+// Handwritten paper-list names shown on Scan (includes one item Greenway Market does not carry)
+export const DEFAULT_PAPER_NAMES = [
+  'Avocados',
+  'Bananas',
+  'Sourdough bread',
+  'Penne pasta',
+  'Greek yogurt',
+  'Oat milk',
+  'Dragon fruit',
+];
+
 export const LARGE_TRIP_IDS = [
   'bananas',
   'avocados',
@@ -400,190 +411,141 @@ export const LARGE_TRIP_IDS = [
   'frozen-berries',
 ];
 
+// Common shopper shorthand → catalog ids for typeahead & paper-list matching
+const CATALOG_ALIASES = {
+  banana: 'bananas',
+  bananas: 'bananas',
+  avocado: 'avocados',
+  avocados: 'avocados',
+  bread: 'sourdough',
+  sourdough: 'sourdough',
+  pasta: 'penne',
+  penne: 'penne',
+  milk: 'oat-milk',
+  'oat milk': 'oat-milk',
+  yogurt: 'greek-yogurt',
+  'greek yogurt': 'greek-yogurt',
+  chips: 'tortilla-chips',
+  'tortilla chips': 'tortilla-chips',
+  almonds: 'roasted-almonds',
+  nuts: 'roasted-almonds',
+  oil: 'olive-oil',
+  'olive oil': 'olive-oil',
+  tomatoes: 'crushed-tomatoes',
+  granola: 'honey-granola',
+  coffee: 'espresso-beans',
+  espresso: 'espresso-beans',
+  water: 'sparkling-water',
+  sparkling: 'sparkling-water',
+  berries: 'frozen-berries',
+  'frozen berries': 'frozen-berries',
+  hummus: 'roasted-hummus',
+  eggs: 'free-range-eggs',
+  croissants: 'butter-croissants',
+  croissant: 'butter-croissants',
+  apples: 'honeycrisp-apples',
+  apple: 'honeycrisp-apples',
+  spinach: 'baby-spinach',
+};
+
 export function getCatalogItem(id) {
   return CATALOG.find((item) => item.id === id) || null;
 }
 
-export function createCustomItem(rawName) {
-  const name = rawName.trim();
-  const lower = name.toLowerCase();
+export function isRoutableItem(item) {
+  return Boolean(item && item.available !== false && item.accessPoint);
+}
 
-  let placement = {
-    shortLocation: 'Aisle 02',
-    category: 'Pantry staples',
-    zoneHeader: 'AISLE 02 · PANTRY',
-    shelfDetail: 'Bay 05 · Middle shelf',
-    lookFor: `${name} display`,
+export function createUnavailableItem(rawName) {
+  const name = String(rawName || '').trim() || 'Unknown item';
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 24);
+  return {
+    id: `unavailable-${slug || 'item'}`,
+    name,
+    qty: '—',
+    price: 0,
+    available: false,
+    shortLocation: 'Not in this store',
+    category: 'Unavailable',
+    zoneHeader: 'NOT CARRIED',
+    shelfDetail: 'No match at Greenway Market',
+    lookFor: 'Ask a team member for a substitute',
     pkgType: 'box',
-    color: '#5b8266',
-    accent: '#d9ebd9',
-    pin: { x: 278, y: 226 },
-    accessPoint: { x: 284, y: 226 },
+    color: '#9aa39c',
+    accent: '#e8ebe6',
+    pin: null,
+    accessPoint: null,
   };
+}
 
-  if (/apple|lettuce|tomato|berry|berries|lemon|lime|onion|garlic|carrot|pepper|herb|salad|fruit|veg|broccoli|cucumber|grape/.test(lower)) {
-    placement = {
-      shortLocation: 'Produce P3',
-      category: 'Fresh produce',
-      zoneHeader: 'PRODUCE · P3',
-      shelfDetail: 'Bay 02 · Fresh display',
-      lookFor: `Fresh ${name.toLowerCase()}`,
-      pkgType: 'fruit',
-      color: '#588c44',
-      accent: '#cce6ba',
-      pin: { x: 116, y: 236 },
-      accessPoint: { x: 136, y: 236 },
-    };
-  } else if (/bread|bagel|muffin|cake|roll|bun|baguette|pastry|cookie/.test(lower)) {
-    placement = {
-      shortLocation: 'Bakery B1',
-      category: 'Fresh bakery',
-      zoneHeader: 'BAKERY · B1',
-      shelfDetail: 'Rack 03 · Artisan counter',
-      lookFor: `Fresh baked ${name.toLowerCase()}`,
-      pkgType: 'loaf',
-      color: '#b8864a',
-      accent: '#f2e0c4',
-      pin: { x: 228, y: 74 },
-      accessPoint: { x: 228, y: 78 },
-    };
-  } else if (/deli|sandwich|hummus|soup|chicken|olive|dip|wrap/.test(lower)) {
-    placement = {
-      shortLocation: 'Deli C1',
-      category: 'Deli & cafe',
-      zoneHeader: 'DELI & CAFE · C1',
-      shelfDetail: 'Counter 01 · Chilled case',
-      lookFor: `Fresh ${name.toLowerCase()}`,
-      pkgType: 'tub',
-      color: '#c9b492',
-      accent: '#634d36',
-      pin: { x: 400, y: 74 },
-      accessPoint: { x: 400, y: 78 },
-    };
-  } else if (/cheese|butter|cream|egg|kefir|yogurt/.test(lower)) {
-    placement = {
-      shortLocation: 'Dairy D1',
-      category: 'Chilled dairy',
-      zoneHeader: 'DAIRY · D1',
-      shelfDetail: 'Case 02 · Middle shelf',
-      lookFor: `Chilled ${name.toLowerCase()}`,
-      pkgType: 'tub',
-      color: '#dce7ef',
-      accent: '#4a7599',
-      pin: { x: 610, y: 74 },
-      accessPoint: { x: 610, y: 78 },
-    };
-  } else if (/chip|cracker|nut|popcorn|pretzel|chocolate|candy|snack|bar/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 01',
-      category: 'Snacks',
-      zoneHeader: 'AISLE 01 · SNACKS',
-      shelfDetail: 'Bay 02 · Eye level',
-      lookFor: `${name} shelf tag`,
-      pkgType: 'bag',
-      color: '#d49a42',
-      accent: '#f7e5c3',
-      pin: { x: 212, y: 140 },
-      accessPoint: { x: 218, y: 140 },
-    };
-  } else if (/pasta|spaghetti|noodle|macaroni|rice|quinoa|grain/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 03',
-      category: 'Dry goods',
-      zoneHeader: 'AISLE 03 · PASTA',
-      shelfDetail: 'Bay 05 · Middle tier',
-      lookFor: `${name} pack`,
-      pkgType: 'box',
-      color: '#34619c',
-      accent: '#d1e1f7',
-      pin: { x: 344, y: 224 },
-      accessPoint: { x: 350, y: 224 },
-    };
-  } else if (/sauce|salsa|ketchup|mustard|mayo|broth|marinara|pesto/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 04',
-      category: 'Sauces & cans',
-      zoneHeader: 'AISLE 04 · SAUCES',
-      shelfDetail: 'Bay 02 · Eye level',
-      lookFor: `${name} jar`,
-      pkgType: 'can',
-      color: '#b83c34',
-      accent: '#f8d5d0',
-      pin: { x: 410, y: 132 },
-      accessPoint: { x: 416, y: 132 },
-    };
-  } else if (/cereal|oat|granola|muesli|pancake|syrup|jam|honey/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 05',
-      category: 'Breakfast',
-      zoneHeader: 'AISLE 05 · CEREAL',
-      shelfDetail: 'Bay 05 · Middle shelf',
-      lookFor: `${name} box`,
-      pkgType: 'bag',
-      color: '#a87d4c',
-      accent: '#eedcc4',
-      pin: { x: 476, y: 226 },
-      accessPoint: { x: 482, y: 226 },
-    };
-  } else if (/coffee|tea|espresso|matcha|cocoa|roast/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 06',
-      category: 'Coffee & tea',
-      zoneHeader: 'AISLE 06 · COFFEE',
-      shelfDetail: 'Bay 05 · Top shelf',
-      lookFor: `${name} bag`,
-      pkgType: 'bag',
-      color: '#52382b',
-      accent: '#e3cbb0',
-      pin: { x: 542, y: 224 },
-      accessPoint: { x: 548, y: 224 },
-    };
-  } else if (/water|soda|sparkling|juice|drink|kombucha|lemonade/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 07',
-      category: 'Beverages',
-      zoneHeader: 'AISLE 07 · DRINKS',
-      shelfDetail: 'Bay 02 · Lower shelf',
-      lookFor: `${name} bottle`,
-      pkgType: 'bottle',
-      color: '#3f7d6e',
-      accent: '#d6f2eb',
-      pin: { x: 608, y: 132 },
-      accessPoint: { x: 614, y: 132 },
-    };
-  } else if (/milk|oat milk|almond milk|soy milk/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 08',
-      category: 'Plant dairy',
-      zoneHeader: 'AISLE 08 · MILK',
-      shelfDetail: 'Bay 05 · Chilled door',
-      lookFor: `${name} carton`,
-      pkgType: 'carton',
-      color: '#7da1b8',
-      accent: '#e1eff7',
-      pin: { x: 674, y: 226 },
-      accessPoint: { x: 680, y: 226 },
-    };
-  } else if (/frozen|ice cream|pizza|peas|waffle|sorbet/.test(lower)) {
-    placement = {
-      shortLocation: 'Aisle 09',
-      category: 'Frozen foods',
-      zoneHeader: 'AISLE 09 · FROZEN',
-      shelfDetail: 'Freezer 02 · Middle shelf',
-      lookFor: `Frozen ${name.toLowerCase()}`,
-      pkgType: 'bag',
-      color: '#634c8c',
-      accent: '#e2daf2',
-      pin: { x: 742, y: 134 },
-      accessPoint: { x: 754, y: 134 },
-    };
+function normalizeQuery(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+export function matchCatalogItem(rawName) {
+  const q = normalizeQuery(rawName);
+  if (!q) return null;
+
+  const aliasId = CATALOG_ALIASES[q];
+  if (aliasId) {
+    const aliasHit = getCatalogItem(aliasId);
+    if (aliasHit) return { ...aliasHit, available: true };
   }
 
-  return {
-    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name,
-    qty: '1 item',
-    price: 3.99,
-    ...placement,
-  };
+  const exact = CATALOG.find((item) => item.name.toLowerCase() === q);
+  if (exact) return { ...exact, available: true };
+
+  return null;
+}
+
+export function searchCatalog(rawQuery, { excludeIds = [], limit = 8 } = {}) {
+  const q = normalizeQuery(rawQuery);
+  if (!q) return [];
+
+  const excluded = new Set(excludeIds);
+  const scored = [];
+
+  for (const item of CATALOG) {
+    if (excluded.has(item.id)) continue;
+    const name = item.name.toLowerCase();
+    const loc = item.shortLocation.toLowerCase();
+    let score = 0;
+
+    if (name === q) score = 100;
+    else if (name.startsWith(q)) score = 90;
+    else if (name.includes(q)) score = 70;
+    else if (CATALOG_ALIASES[q] === item.id) score = 85;
+    else {
+      const words = name.split(/\s+/);
+      if (words.some((w) => w.startsWith(q))) score = 80;
+      else if (loc.includes(q)) score = 40;
+      else {
+        const aliasHit = Object.entries(CATALOG_ALIASES).some(
+          ([alias, id]) => id === item.id && alias.startsWith(q)
+        );
+        if (aliasHit) score = 75;
+      }
+    }
+
+    if (score > 0) {
+      scored.push({ item: { ...item, available: true }, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name));
+  return scored.slice(0, limit).map((row) => row.item);
+}
+
+export function matchPaperList(names) {
+  return (names || []).map((name) => {
+    const matched = matchCatalogItem(name);
+    return matched || createUnavailableItem(name);
+  });
 }

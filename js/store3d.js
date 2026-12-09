@@ -1,7 +1,7 @@
 // Zero-dependency WebGL 3D First-Person Supermarket Engine for Greenway Market
 // Maps 1:1 to the 780x350 floorplan coordinates in js/data.js (12 map units = 1 meter -> 65m x 29.2m store)
 
-import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js?v=20261208e';
+import { AISLE_BAYS, AISLES, ENTRANCE_POS, MAP_VIEWBOX, ZONES } from './data.js?v=20261208f';
 
 const MAP_SCALE = 12; // 12 floorplan units = 1.0 meter
 const STORE_W = MAP_VIEWBOX.width / MAP_SCALE;  // 65.0m

@@ -7,7 +7,7 @@ import {
   ENTRANCE_POS,
   MAP_VIEWBOX,
   ZONES,
-} from './data.js?v=20261208e';
+} from './data.js?v=20261208f';
 import {
   findRoute,
   pathExitDir,
@@ -15,7 +15,7 @@ import {
   pointsToRoundedSvgPath,
   snapToWalkway,
   yawToCardinalDir,
-} from './router.js?v=20261208e';
+} from './router.js?v=20261208f';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -429,7 +429,7 @@ export class StoreMapRenderer {
   updatePreviewRoute(renderState) {
     if (!this.routePreviewEl) return;
     const { items, selectedId, packedIds } = renderState;
-    const remaining = items.filter((item) => !packedIds.has(item.id));
+    const remaining = items.filter((item) => item?.accessPoint && !packedIds.has(item.id));
     if (remaining.length < 2) {
       this.routePreviewEl.setAttribute('d', '');
       this.routePreviewEl.style.opacity = '0';
@@ -520,6 +520,7 @@ export class StoreMapRenderer {
     });
 
     for (const { item, index } of indexed) {
+      if (!item?.pin) continue;
       const isSelected = item.id === selectedId;
       const isPacked = packedIds.has(item.id);
 

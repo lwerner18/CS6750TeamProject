@@ -2,19 +2,22 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208e';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208f';
 import {
-  CATALOG,
+  DEFAULT_PAPER_NAMES,
   DEFAULT_SAMPLE_IDS,
   ENTRANCE_POS,
   LARGE_TRIP_IDS,
-  createCustomItem,
   getCatalogItem,
-} from './data.js?v=20261208e';
-import { StoreMapRenderer } from './map.js?v=20261208e';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208e';
-import { Store3DEngine } from './store3d.js?v=20261208e';
-import { SessionTelemetry } from './telemetry.js?v=20261208e';
+  isRoutableItem,
+  matchCatalogItem,
+  matchPaperList,
+  searchCatalog,
+} from './data.js?v=20261208f';
+import { StoreMapRenderer } from './map.js?v=20261208f';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208f';
+import { Store3DEngine } from './store3d.js?v=20261208f';
+import { SessionTelemetry } from './telemetry.js?v=20261208f';
 
 const telemetry = new SessionTelemetry();
 
@@ -108,12 +111,14 @@ const els = {
   reviewCount: document.getElementById('review-count-label'),
   customItemForm: document.getElementById('custom-item-form'),
   customItemInput: document.getElementById('custom-item-input'),
+  customItemSuggestions: document.getElementById('custom-item-suggestions'),
   btnBackToScan: document.getElementById('btn-back-to-scan'),
   btnOpenMap: document.getElementById('btn-open-map'),
   btnReviewList: document.getElementById('btn-review-list'),
   groceryList: document.getElementById('grocery-list-items'),
   mapAddItemForm: document.getElementById('map-add-item-form'),
   mapAddItemInput: document.getElementById('map-add-item-input'),
+  mapAddItemSuggestions: document.getElementById('map-add-item-suggestions'),
   listFooter: document.getElementById('list-footer-summary'),
   mapContainer: document.getElementById('store-map-canvas'),
   detailCard: document.getElementById('item-detail-card'),
@@ -184,10 +189,30 @@ function toBasketEntry(item) {
   };
 }
 
+function getRoutableItems(items = state.items) {
+  return items.filter(isRoutableItem);
+}
+
+function getUnavailableItems(items = state.items) {
+  return items.filter((i) => !isRoutableItem(i));
+}
+
+function getRemainingStops(items = state.items) {
+  return getRoutableItems(items).filter((i) => !state.packedIds.has(i.id));
+}
+
+function orderItemsForDisplay(items) {
+  const packed = items.filter((i) => isRoutableItem(i) && state.packedIds.has(i.id));
+  const remaining = items.filter((i) => isRoutableItem(i) && !state.packedIds.has(i.id));
+  const unavailable = items.filter((i) => !isRoutableItem(i));
+  return [...packed, ...remaining, ...unavailable];
+}
+
 // Keep already-picked items cleanly at top and optimize all remaining stops into a zero-backtracking serpentine route
 function reoptimizeRemainingItems(anchorPos = null, anchorDir = null) {
-  const packed = state.items.filter((i) => state.packedIds.has(i.id));
-  const unpacked = state.items.filter((i) => !state.packedIds.has(i.id));
+  const packed = state.items.filter((i) => isRoutableItem(i) && state.packedIds.has(i.id));
+  const unpacked = state.items.filter((i) => isRoutableItem(i) && !state.packedIds.has(i.id));
+  const unavailable = getUnavailableItems();
   const startPos = anchorPos || (packed.length > 0 ? state.cartPos : ENTRANCE_POS);
   const startDir =
     anchorDir !== null
@@ -196,7 +221,7 @@ function reoptimizeRemainingItems(anchorPos = null, anchorDir = null) {
       ? yawToCardinalDir(state.cartYaw)
       : 0; // Facing North from Entrance
   const optimizedUnpacked = optimizeShoppingOrder(unpacked, startPos, startDir);
-  state.items = [...packed, ...optimizedUnpacked];
+  state.items = [...packed, ...optimizedUnpacked, ...unavailable];
 }
 
 function loadPreset(presetName, { logReset = true } = {}) {
@@ -207,8 +232,8 @@ function loadPreset(presetName, { logReset = true } = {}) {
   closeAllModals();
 
   if (presetName === 'midshop') {
-    const rawItems = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
-    state.paperItems = rawItems;
+    const rawItems = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id), available: true }));
+    state.paperItems = DEFAULT_PAPER_NAMES.map((name) => ({ name }));
     state.items = optimizeShoppingOrder(rawItems, ENTRANCE_POS);
     // First two logical stops along Produce Blvd (1. Avocados, 2. Bananas) are already in cart
     state.packedIds.add('avocados');
@@ -221,17 +246,19 @@ function loadPreset(presetName, { logReset = true } = {}) {
     state.view = 'map';
     state.tabletFocused = false;
   } else if (presetName === 'large') {
-    const rawItems = LARGE_TRIP_IDS.map((id) => ({ ...getCatalogItem(id) }));
-    state.paperItems = rawItems;
+    const rawItems = LARGE_TRIP_IDS.map((id) => ({ ...getCatalogItem(id), available: true }));
+    state.paperItems = rawItems.map((item) => ({ name: item.name }));
     state.items = optimizeShoppingOrder(rawItems, ENTRANCE_POS);
     state.selectedId = state.items[0].id;
     state.view = 'scan';
     state.tabletFocused = true;
   } else {
-    const rawItems = DEFAULT_SAMPLE_IDS.map((id) => ({ ...getCatalogItem(id) }));
-    state.paperItems = rawItems;
-    state.items = optimizeShoppingOrder(rawItems, ENTRANCE_POS);
-    state.selectedId = state.items[0].id;
+    state.paperItems = DEFAULT_PAPER_NAMES.map((name) => ({ name }));
+    const matched = matchPaperList(DEFAULT_PAPER_NAMES);
+    const routable = getRoutableItems(matched);
+    const unavailable = getUnavailableItems(matched);
+    state.items = [...optimizeShoppingOrder(routable, ENTRANCE_POS), ...unavailable];
+    state.selectedId = getRoutableItems(state.items)[0]?.id || null;
     state.view = 'scan';
     state.tabletFocused = true;
   }
@@ -316,7 +343,10 @@ function renderVisibleScreen() {
 
 function renderPaperList() {
   els.paperList.innerHTML = '';
-  const source = state.paperItems.length > 0 ? state.paperItems : state.items;
+  const source =
+    state.paperItems.length > 0
+      ? state.paperItems
+      : state.items.map((item) => ({ name: item.name }));
   for (const item of source.slice(0, 8)) {
     const li = document.createElement('li');
     li.className = 'paper-list-row';
@@ -358,57 +388,88 @@ function triggerScanAnimation() {
 
 function renderReviewScreen() {
   els.reviewList.innerHTML = '';
-  els.reviewCount.textContent = `${state.items.length} ${state.items.length === 1 ? 'item' : 'items'} matched`;
+  const matchedCount = getRoutableItems().length;
+  const missingCount = getUnavailableItems().length;
+  els.reviewCount.textContent =
+    missingCount > 0
+      ? `${matchedCount} matched · ${missingCount} not in store`
+      : `${matchedCount} ${matchedCount === 1 ? 'item' : 'items'} matched`;
 
-  state.items.forEach((item, idx) => {
+  orderItemsForDisplay(state.items).forEach((item, idx) => {
+    const available = isRoutableItem(item);
+    const suggestions = available
+      ? []
+      : searchCatalog(item.name.split(/\s+/)[0] || item.name, {
+          excludeIds: state.items.map((i) => i.id),
+          limit: 2,
+        });
+
     const row = document.createElement('div');
-    row.className = 'review-item-row';
+    row.className = `review-item-row${available ? '' : ' is-unavailable'}`;
     row.innerHTML = `
       <span class="item-index-badge">${idx + 1}</span>
       <div class="review-item-info">
         <div class="review-item-name">${escapeHtml(item.name)}</div>
-        <div class="review-item-meta">${escapeHtml(item.qty)} · ${escapeHtml(item.shortLocation)} · ${escapeHtml(item.shelfDetail)}</div>
+        <div class="review-item-meta">${
+          available
+            ? `${escapeHtml(item.qty)} · ${escapeHtml(item.shortLocation)} · ${escapeHtml(item.shelfDetail)}`
+            : 'No match in Greenway Market · Remove or pick a substitute'
+        }</div>
+        ${
+          !available && suggestions.length
+            ? `<div class="review-subs">${suggestions
+                .map(
+                  (s) =>
+                    `<button type="button" class="review-sub-chip" data-sub-id="${escapeHtml(s.id)}">Replace with ${escapeHtml(s.name)}</button>`
+                )
+                .join('')}</div>`
+            : ''
+        }
       </div>
-      <span class="review-match-pill">Matched</span>
+      <span class="review-match-pill${available ? '' : ' is-missing'}">${available ? 'Matched' : 'Not in store'}</span>
       <button type="button" class="review-remove-btn" aria-label="Remove ${escapeHtml(item.name)}">×</button>
     `;
     row.querySelector('.review-remove-btn').addEventListener('click', () => removeItemFromList(item.id));
+    row.querySelectorAll('[data-sub-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sub = suggestions.find((s) => s.id === btn.dataset.subId);
+        if (!sub) return;
+        replaceUnavailableItem(item.id, sub);
+      });
+    });
     els.reviewList.appendChild(row);
   });
 
-  els.btnOpenMap.disabled = state.items.length === 0;
+  els.btnOpenMap.disabled = getRoutableItems().length === 0;
 }
 
 function resolveAndAddItemName(rawName, source = 'review') {
   const raw = String(rawName || '').trim();
-  if (!raw) return;
+  if (!raw) return false;
 
-  const lower = raw.toLowerCase();
-  const existingOnList = state.items.find((i) => i.name.toLowerCase() === lower);
-  if (existingOnList) {
-    selectItem(existingOnList.id, source);
-    showToast(`${existingOnList.name} is already on your list (${existingOnList.shortLocation})`);
-    return;
+  const exactOrAlias = matchCatalogItem(raw);
+  const fuzzy = exactOrAlias ? [] : searchCatalog(raw, { excludeIds: state.items.map((i) => i.id), limit: 1 });
+  const catalogHit = exactOrAlias || fuzzy[0] || null;
+
+  if (!catalogHit) {
+    showToast(`“${raw}” isn’t carried at Greenway Market — pick a catalog item`);
+    return false;
   }
 
-  const existingCatalog = CATALOG.find(
-    (c) => c.name.toLowerCase() === lower || c.name.toLowerCase().includes(lower)
-  );
-  const alreadyInList = existingCatalog && state.items.some((i) => i.id === existingCatalog.id);
-  if (alreadyInList) {
-    selectItem(existingCatalog.id, source);
-    showToast(`${existingCatalog.name} is already on your list (${existingCatalog.shortLocation})`);
-    return;
+  if (state.items.some((i) => i.id === catalogHit.id)) {
+    if (isRoutableItem(catalogHit)) selectItem(catalogHit.id, source);
+    showToast(`${catalogHit.name} is already on your list (${catalogHit.shortLocation})`);
+    return false;
   }
 
-  const toAdd = existingCatalog ? { ...existingCatalog } : createCustomItem(raw);
-  addItemToList(toAdd, source);
+  addItemToList({ ...catalogHit, available: true }, source);
+  return true;
 }
 
 function addItemToList(item, source = 'review') {
   if (state.items.some((i) => i.id === item.id)) return;
   clearTimeout(tripCompleteTimer);
-  state.items.push(item);
+  state.items.push({ ...item, available: item.available !== false });
 
   // When adding mid-trip on Store Map, slot it smoothly into your route from your current cart position & heading!
   if (state.view === 'map') {
@@ -417,11 +478,10 @@ function addItemToList(item, source = 'review') {
     reoptimizeRemainingItems();
   }
 
-  const firstUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
-  if (!state.selectedId || state.packedIds.has(state.selectedId) || state.packedIds.size === 0) {
-    state.selectedId = firstUnpacked?.id || state.items[0]?.id || null;
+  const firstUnpacked = getRemainingStops()[0];
+  if (!state.selectedId || !isRoutableItem(state.items.find((i) => i.id === state.selectedId)) || state.packedIds.has(state.selectedId)) {
+    state.selectedId = firstUnpacked?.id || getRoutableItems()[0]?.id || null;
   } else if (firstUnpacked?.id === item.id) {
-    // New item is now the closest/next stop along the route — target it immediately!
     state.selectedId = item.id;
   }
 
@@ -434,20 +494,42 @@ function addItemToList(item, source = 'review') {
   store3d?.refreshNearby();
   renderAll();
 
-  if (source === 'map') {
+  if (source === 'map' || source === 'review') {
     const newIdx = state.items.findIndex((i) => i.id === item.id);
-    showToast(`Added ${item.name} (#${newIdx + 1} · ${item.shortLocation}) to your route`);
+    showToast(`Added ${item.name} (#${newIdx + 1} · ${item.shortLocation})`);
   }
+}
+
+function replaceUnavailableItem(unavailableId, substitute) {
+  const idx = state.items.findIndex((i) => i.id === unavailableId);
+  if (idx < 0) return;
+  if (state.items.some((i) => i.id === substitute.id)) {
+    removeItemFromList(unavailableId);
+    selectItem(substitute.id, 'substitute');
+    showToast(`${substitute.name} is already on your list`);
+    return;
+  }
+  state.items.splice(idx, 1);
+  addItemToList({ ...substitute, available: true }, 'substitute');
+  telemetry.log('unavailable_replaced', {
+    from: unavailableId,
+    to: substitute.id,
+    name: substitute.name,
+  });
 }
 
 function removeItemFromList(itemId) {
   const removed = state.items.find((i) => i.id === itemId);
   state.items = state.items.filter((i) => i.id !== itemId);
   state.packedIds.delete(itemId);
-  reoptimizeRemainingItems();
+  if (state.view === 'map') {
+    reoptimizeRemainingItems(state.cartPos, yawToCardinalDir(state.cartYaw));
+  } else {
+    reoptimizeRemainingItems();
+  }
   if (state.selectedId === itemId) {
-    const nextUnpacked = state.items.find((i) => !state.packedIds.has(i.id));
-    state.selectedId = nextUnpacked?.id || state.items[0]?.id || null;
+    const nextUnpacked = getRemainingStops()[0];
+    state.selectedId = nextUnpacked?.id || getRoutableItems()[0]?.id || null;
   }
   if (removed) telemetry.log('list_item_removed', { itemId, name: removed.name });
   store3d?.refreshNearby();
@@ -458,40 +540,61 @@ function renderGroceryList() {
   const prevScrollTop = els.groceryList.scrollTop;
   els.groceryList.innerHTML = '';
   let selectedRowEl = null;
+  const displayItems = orderItemsForDisplay(state.items);
 
-  state.items.forEach((item, idx) => {
-    const isSelected = state.selectedId === item.id;
-    const isPacked = state.packedIds.has(item.id);
+  displayItems.forEach((item, idx) => {
+    const available = isRoutableItem(item);
+    const isSelected = available && state.selectedId === item.id;
+    const isPacked = available && state.packedIds.has(item.id);
 
     const row = document.createElement('div');
-    row.className = `grocery-row${isSelected ? ' is-selected' : ''}${isPacked ? ' is-packed' : ''}`;
+    row.className = `grocery-row${isSelected ? ' is-selected' : ''}${isPacked ? ' is-packed' : ''}${available ? '' : ' is-unavailable'}`;
     row.setAttribute('role', 'button');
     row.setAttribute('tabindex', '0');
 
     row.innerHTML = `
-      <span class="item-index-badge${isSelected ? ' is-selected' : ''}">${idx + 1}</span>
+      <span class="item-index-badge${isSelected ? ' is-selected' : ''}${available ? '' : ' is-missing'}">${available ? idx + 1 : '!'}</span>
       <div class="grocery-row-text">
         <div class="grocery-row-name">${escapeHtml(item.name)}</div>
-        <div class="grocery-row-meta">${escapeHtml(item.qty)} · ${escapeHtml(item.shortLocation)}</div>
+        <div class="grocery-row-meta">${
+          available
+            ? `${escapeHtml(item.qty)} · ${escapeHtml(item.shortLocation)}`
+            : 'Not in this store · Remove to continue'
+        }</div>
       </div>
-      <button
+      ${
+        available
+          ? `<button
         type="button"
         class="grocery-check-btn${isPacked ? ' is-checked' : ''}"
         aria-label="${isPacked ? 'Uncheck' : 'Check'} ${escapeHtml(item.name)}"
         aria-pressed="${String(isPacked)}"
       >
         ${isPacked ? '<svg viewBox="0 0 14 14" width="10" height="10" aria-hidden="true"><path d="M2.5 7.3L5.6 10.3L11.5 3.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
-      </button>
+      </button>`
+          : `<button type="button" class="grocery-remove-unavailable" aria-label="Remove ${escapeHtml(item.name)}">Remove</button>`
+      }
     `;
 
     row.addEventListener('click', (e) => {
-      if (e.target.closest('.grocery-check-btn')) return;
+      if (e.target.closest('.grocery-check-btn') || e.target.closest('.grocery-remove-unavailable')) return;
+      if (!available) {
+        showToast(`${item.name} isn’t carried here — remove it or pick a substitute on Review`);
+        return;
+      }
       selectItem(item.id, 'list');
     });
 
-    row.querySelector('.grocery-check-btn').addEventListener('click', (e) => {
+    const checkBtn = row.querySelector('.grocery-check-btn');
+    checkBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       togglePackItem(item.id);
+    });
+
+    row.querySelector('.grocery-remove-unavailable')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeItemFromList(item.id);
+      showToast(`Removed ${item.name} (not carried at Greenway Market)`);
     });
 
     if (isSelected) {
@@ -505,12 +608,15 @@ function renderGroceryList() {
   els.groceryList.scrollTop = prevScrollTop;
   scrollActiveGroceryRowIntoView(false, selectedRowEl);
 
-  const packedCount = state.items.filter((i) => state.packedIds.has(i.id)).length;
-  const totalCount = state.items.length;
+  const routable = getRoutableItems();
+  const packedCount = routable.filter((i) => state.packedIds.has(i.id)).length;
+  const totalCount = routable.length;
+  const missingCount = getUnavailableItems().length;
+  const missingNote = missingCount > 0 ? ` · ${missingCount} not in store` : '';
   els.listFooter.innerHTML =
     totalCount > 0 && packedCount === totalCount
-      ? `<strong>${packedCount}</strong> of ${totalCount} in cart · All done!`
-      : `<strong>${packedCount}</strong> of ${totalCount} in cart · Tick again to undo`;
+      ? `<strong>${packedCount}</strong> of ${totalCount} in cart · All done!${missingNote}`
+      : `<strong>${packedCount}</strong> of ${totalCount} in cart · Tick again to undo${missingNote}`;
 }
 
 function scrollActiveGroceryRowIntoView(instant = false, rowOverride = null) {
@@ -544,11 +650,10 @@ function scrollActiveGroceryRowIntoView(instant = false, rowOverride = null) {
 }
 
 function selectItem(itemId, source = 'list') {
-  state.selectedId = itemId;
   const item = state.items.find((i) => i.id === itemId);
-  if (item) {
-    telemetry.log('item_selected', { itemId, name: item.name, source });
-  }
+  if (!item || !isRoutableItem(item)) return;
+  state.selectedId = itemId;
+  telemetry.log('item_selected', { itemId, name: item.name, source });
   store3d?.refreshNearby();
   renderGroceryList();
   renderMapAndDetail();
@@ -557,7 +662,7 @@ function selectItem(itemId, source = 'list') {
 
 function togglePackItem(itemId) {
   const item = state.items.find((i) => i.id === itemId);
-  if (!item) return;
+  if (!item || !isRoutableItem(item)) return;
 
   const willPack = !state.packedIds.has(itemId);
   if (willPack) {
@@ -568,10 +673,10 @@ function togglePackItem(itemId) {
     telemetry.log('item_unpacked', { itemId, name: item.name, packedCount: state.packedIds.size });
   }
 
-  const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
-  if (remainingUnpacked.length === 0 && state.items.length > 0) {
+  const remainingUnpacked = getRemainingStops();
+  if (remainingUnpacked.length === 0 && getRoutableItems().length > 0) {
     state.selectedId = null;
-    showToast('All items on your list are in the cart!');
+    showToast('All store items on your list are in the cart!');
     scheduleTripComplete();
   } else {
     clearTimeout(tripCompleteTimer);
@@ -589,7 +694,7 @@ function togglePackItem(itemId) {
 
 function getMapRenderState() {
   return {
-    items: state.items,
+    items: getRoutableItems(),
     selectedId: state.selectedId,
     packedIds: state.packedIds,
     cartPos: state.cartPos,
@@ -606,8 +711,9 @@ function updateHandlebarMiniCartDot() {
 function renderHandlebarMiniTablet() {
   if (!els.miniProgressCount || !els.miniStopBadge || !els.miniStopName || !els.miniStopLoc) return;
 
-  const total = state.items.length;
-  const packed = state.items.filter((i) => state.packedIds.has(i.id)).length;
+  const routable = getRoutableItems();
+  const total = routable.length;
+  const packed = routable.filter((i) => state.packedIds.has(i.id)).length;
   els.miniProgressCount.textContent = `${packed}/${total}`;
   updateHandlebarMiniCartDot();
 
@@ -615,10 +721,10 @@ function renderHandlebarMiniTablet() {
   if (els.embeddedMiniList) {
     const activeIdx = Math.max(
       0,
-      state.items.findIndex((i) => i.id === state.selectedId || !state.packedIds.has(i.id))
+      routable.findIndex((i) => i.id === state.selectedId || !state.packedIds.has(i.id))
     );
-    const startIdx = Math.max(0, Math.min(activeIdx - 1, Math.max(0, state.items.length - 3)));
-    const visibleSlice = state.items.slice(startIdx, startIdx + 3);
+    const startIdx = Math.max(0, Math.min(activeIdx - 1, Math.max(0, routable.length - 3)));
+    const visibleSlice = routable.slice(startIdx, startIdx + 3);
     els.embeddedMiniList.innerHTML = visibleSlice
       .map((it, offset) => {
         const realIdx = startIdx + offset;
@@ -642,8 +748,8 @@ function renderHandlebarMiniTablet() {
     return;
   }
 
-  const idx = state.items.findIndex((i) => i.id === state.selectedId);
-  const item = idx >= 0 ? state.items[idx] : state.items.find((i) => !state.packedIds.has(i.id)) || state.items[0];
+  const idx = routable.findIndex((i) => i.id === state.selectedId);
+  const item = idx >= 0 ? routable[idx] : routable.find((i) => !state.packedIds.has(i.id)) || routable[0];
   if (!item) {
     els.miniStopBadge.textContent = '–';
     els.miniStopName.textContent = 'No items';
@@ -652,7 +758,7 @@ function renderHandlebarMiniTablet() {
     return;
   }
 
-  const displayIdx = state.items.findIndex((i) => i.id === item.id);
+  const displayIdx = routable.findIndex((i) => i.id === item.id);
   els.miniStopBadge.textContent = String(displayIdx >= 0 ? displayIdx + 1 : 1);
   els.miniStopName.textContent = item.name;
   els.miniStopLoc.textContent = item.shortLocation;
@@ -685,13 +791,15 @@ function renderMapAndDetail() {
 }
 
 function renderDetailBanner() {
-  const allPacked = state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
+  const routable = getRoutableItems();
+  const allPacked =
+    routable.length > 0 && routable.every((i) => state.packedIds.has(i.id));
   if (allPacked && !state.selectedId) {
     els.detailCard.innerHTML = `
       <div class="detail-badge" aria-hidden="true">✓</div>
       <div class="detail-primary">
         <div class="detail-title">List complete</div>
-        <div class="detail-sub">${state.items.length} of ${state.items.length} items in your cart</div>
+        <div class="detail-sub">${routable.length} of ${routable.length} store items in your cart</div>
       </div>
       <div class="detail-divider" aria-hidden="true"></div>
       <div class="detail-col">
@@ -774,10 +882,10 @@ function addNearbyItemToCart(item) {
       reoptimizeRemainingItems(state.cartPos, yawToCardinalDir(state.cartYaw));
     }
 
-    const remainingUnpacked = state.items.filter((i) => !state.packedIds.has(i.id));
-    if (remainingUnpacked.length === 0 && state.items.length > 0) {
+    const remainingUnpacked = getRemainingStops();
+    if (remainingUnpacked.length === 0 && getRoutableItems().length > 0) {
       state.selectedId = null;
-      showToast(`Added ${item.name} — all items collected!`);
+      showToast(`Added ${item.name} — all store items collected!`);
       scheduleTripComplete();
     } else {
       const nextStop = remainingUnpacked[0];
@@ -902,9 +1010,14 @@ function formatDuration(totalSec) {
 function scheduleTripComplete() {
   clearTimeout(tripCompleteTimer);
   tripCompleteTimer = setTimeout(() => {
+    const routable = getRoutableItems();
     const allCollected =
-      state.items.length > 0 && state.items.every((i) => state.packedIds.has(i.id));
+      routable.length > 0 && routable.every((i) => state.packedIds.has(i.id));
     if (allCollected) {
+      // Drop unavailable leftovers before ending — they were never shoppable
+      if (getUnavailableItems().length > 0) {
+        state.items = routable;
+      }
       openTripCompleteModal();
     }
   }, 520);
@@ -919,7 +1032,8 @@ function openTripCompleteModal() {
   const shoppingSec = shoppingStartedAt
     ? Math.max(1, Math.round((Date.now() - shoppingStartedAt) / 1000))
     : summary.elapsedSec;
-  const totalCount = state.items.length;
+  const collected = getRoutableItems();
+  const totalCount = collected.length;
 
   els.tripCompleteSub.textContent = `All ${totalCount} ${totalCount === 1 ? 'item' : 'items'} on your list are in Smart Cart 024.`;
   els.statItemsGrabbed.textContent = `${totalCount} / ${totalCount}`;
@@ -927,7 +1041,7 @@ function openTripCompleteModal() {
   els.statElapsed.textContent = formatDuration(shoppingSec);
 
   els.tripCompleteBasket.innerHTML = '';
-  state.items.slice(0, 12).forEach((item) => {
+  collected.slice(0, 12).forEach((item) => {
     const slot = document.createElement('div');
     slot.className = 'trip-complete-basket-item';
     slot.title = item.name;
@@ -951,8 +1065,10 @@ function restartSameList() {
   clearTimeout(tripCompleteTimer);
   state.packedIds = new Set();
   state.basket = [];
-  state.items = optimizeShoppingOrder(state.items, ENTRANCE_POS, 0);
-  state.selectedId = state.items[0]?.id ?? null;
+  const routable = getRoutableItems().map((item) => ({ ...item, available: true }));
+  const unavailable = getUnavailableItems();
+  state.items = [...optimizeShoppingOrder(routable, ENTRANCE_POS, 0), ...unavailable];
+  state.selectedId = getRoutableItems()[0]?.id ?? null;
   state.view = 'map';
   state.tabletFocused = false;
   closeAllModals();
@@ -1023,6 +1139,115 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function attachCatalogTypeahead({ form, input, menu, source, onSettled = null }) {
+  if (!form || !input || !menu) return;
+
+  let activeIndex = -1;
+  let results = [];
+
+  const hideMenu = () => {
+    menu.hidden = true;
+    menu.innerHTML = '';
+    activeIndex = -1;
+    results = [];
+    input.setAttribute('aria-expanded', 'false');
+  };
+
+  const renderMenu = () => {
+    menu.innerHTML = '';
+    if (!results.length) {
+      if (input.value.trim()) {
+        menu.innerHTML = `<div class="typeahead-empty">No match in Greenway Market</div>`;
+        menu.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+      } else {
+        hideMenu();
+      }
+      return;
+    }
+
+    results.forEach((item, idx) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = `typeahead-option${idx === activeIndex ? ' is-active' : ''}`;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(idx === activeIndex));
+      option.innerHTML = `
+        <span class="typeahead-option-name">${escapeHtml(item.name)}</span>
+        <span class="typeahead-option-meta">${escapeHtml(item.shortLocation)}</span>
+      `;
+      option.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        commitItem(item);
+      });
+      menu.appendChild(option);
+    });
+    menu.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
+
+  const refresh = () => {
+    results = searchCatalog(input.value, {
+      excludeIds: state.items.map((i) => i.id),
+      limit: 6,
+    });
+    activeIndex = results.length ? 0 : -1;
+    renderMenu();
+  };
+
+  const commitItem = (item) => {
+    hideMenu();
+    input.value = '';
+    addItemToList({ ...item, available: true }, source);
+    onSettled?.();
+  };
+
+  const commitFromInput = () => {
+    const ok = resolveAndAddItemName(input.value, source);
+    if (ok) {
+      hideMenu();
+      input.value = '';
+      onSettled?.();
+    } else {
+      refresh();
+    }
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (activeIndex >= 0 && results[activeIndex]) {
+      commitItem(results[activeIndex]);
+    } else {
+      commitFromInput();
+    }
+  });
+
+  input.addEventListener('input', refresh);
+  input.addEventListener('focus', refresh);
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      if (!results.length) return;
+      e.preventDefault();
+      activeIndex = (activeIndex + 1) % results.length;
+      renderMenu();
+    } else if (e.key === 'ArrowUp') {
+      if (!results.length) return;
+      e.preventDefault();
+      activeIndex = (activeIndex - 1 + results.length) % results.length;
+      renderMenu();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      hideMenu();
+      input.blur();
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    setTimeout(hideMenu, 120);
+  });
+}
+
 function updateCartRigMotion(speed = 0, turnVel = 0) {
   if (Math.abs(speed) > 0.08) {
     cartBobPhase += Math.min(Math.abs(speed), 4.6) * 0.035;
@@ -1036,7 +1261,7 @@ function updateCartRigMotion(speed = 0, turnVel = 0) {
 function init3DEngine() {
   store3d = new Store3DEngine(els.canvas3d, {
     getCandidateItems: () =>
-      state.items.filter((item) => !state.basket.some((b) => b.key === item.id)),
+      getRoutableItems().filter((item) => !state.basket.some((b) => b.key === item.id)),
     getSelectedId: () => state.selectedId,
     onPoseChange: (pose) => {
       state.cartPos = { x: pose.x, y: pose.y };
@@ -1115,18 +1340,22 @@ function bindEvents() {
     btn.addEventListener('pointercancel', release);
   });
 
-  els.customItemForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    resolveAndAddItemName(els.customItemInput.value, 'review');
-    els.customItemInput.value = '';
+  attachCatalogTypeahead({
+    form: els.customItemForm,
+    input: els.customItemInput,
+    menu: els.customItemSuggestions,
+    source: 'review',
   });
 
-  els.mapAddItemForm?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    resolveAndAddItemName(els.mapAddItemInput.value, 'map');
-    els.mapAddItemInput.value = '';
-    els.mapAddItemInput.blur();
-    sync3DActiveState();
+  attachCatalogTypeahead({
+    form: els.mapAddItemForm,
+    input: els.mapAddItemInput,
+    menu: els.mapAddItemSuggestions,
+    source: 'map',
+    onSettled: () => {
+      els.mapAddItemInput?.blur();
+      sync3DActiveState();
+    },
   });
 
   els.mapAddItemInput?.addEventListener('focus', () => {
@@ -1134,14 +1363,8 @@ function bindEvents() {
   });
 
   els.mapAddItemInput?.addEventListener('blur', () => {
-    sync3DActiveState();
-  });
-
-  els.mapAddItemInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      els.mapAddItemInput.blur();
-    }
+    // Delay so suggestion mousedown can fire first
+    setTimeout(() => sync3DActiveState(), 120);
   });
 
   window.addEventListener('keydown', (e) => {
