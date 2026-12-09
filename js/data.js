@@ -70,7 +70,7 @@ export const WALKWAY_SEGMENTS = [
 ];
 
 // Full Greenway Market product catalog (first 6 match the sample paper list)
-export const CATALOG = [
+const CATALOG_CORE = [
   {
     id: 'bananas',
     name: 'Bananas',
@@ -985,6 +985,348 @@ export const CATALOG = [
   },
 ];
 
+// Zone presets for compact SKU expansion (very broad grocery coverage)
+const ZONE_PRESETS = {
+  'Produce P1': {
+    category: 'Fresh produce',
+    zoneHeader: 'PRODUCE · P1',
+    pkgType: 'fruit',
+    color: '#588c44',
+    accent: '#cce6ba',
+    pin: { x: 116, y: 110 },
+    accessPoint: { x: 136, y: 110 },
+  },
+  'Produce P2': {
+    category: 'Fresh produce',
+    zoneHeader: 'PRODUCE · P2',
+    pkgType: 'fruit',
+    color: '#4f8f45',
+    accent: '#c8e6b8',
+    pin: { x: 116, y: 175 },
+    accessPoint: { x: 136, y: 175 },
+  },
+  'Produce P3': {
+    category: 'Fresh produce',
+    zoneHeader: 'PRODUCE · P3',
+    pkgType: 'bag',
+    color: '#2e6b38',
+    accent: '#a9daa9',
+    pin: { x: 116, y: 244 },
+    accessPoint: { x: 136, y: 244 },
+  },
+  'Bakery B1': {
+    category: 'Fresh bakery',
+    zoneHeader: 'BAKERY · B1',
+    pkgType: 'loaf',
+    color: '#a87442',
+    accent: '#efe2cb',
+    pin: { x: 220, y: 74 },
+    accessPoint: { x: 220, y: 78 },
+  },
+  'Deli C1': {
+    category: 'Deli & cafe',
+    zoneHeader: 'DELI & CAFE · C1',
+    pkgType: 'tub',
+    color: '#c9b492',
+    accent: '#634d36',
+    pin: { x: 400, y: 74 },
+    accessPoint: { x: 400, y: 78 },
+  },
+  'Dairy D1': {
+    category: 'Chilled dairy',
+    zoneHeader: 'DAIRY · D1',
+    pkgType: 'tub',
+    color: '#dce7ef',
+    accent: '#4a7599',
+    pin: { x: 610, y: 74 },
+    accessPoint: { x: 610, y: 78 },
+  },
+  'Aisle 01': {
+    category: 'Snacks',
+    zoneHeader: 'AISLE 01 · SNACKS',
+    pkgType: 'bag',
+    color: '#d49a42',
+    accent: '#f7e5c3',
+    pin: { x: 212, y: 170 },
+    accessPoint: { x: 218, y: 170 },
+  },
+  'Aisle 02': {
+    category: 'Pantry staples',
+    zoneHeader: 'AISLE 02 · PANTRY',
+    pkgType: 'box',
+    color: '#5b8266',
+    accent: '#d9ebd9',
+    pin: { x: 278, y: 170 },
+    accessPoint: { x: 284, y: 170 },
+  },
+  'Aisle 03': {
+    category: 'Dry goods',
+    zoneHeader: 'AISLE 03 · PASTA',
+    pkgType: 'box',
+    color: '#34619c',
+    accent: '#d1e1f7',
+    pin: { x: 344, y: 170 },
+    accessPoint: { x: 350, y: 170 },
+  },
+  'Aisle 04': {
+    category: 'Sauces & cans',
+    zoneHeader: 'AISLE 04 · SAUCES',
+    pkgType: 'can',
+    color: '#b83c34',
+    accent: '#f8d5d0',
+    pin: { x: 410, y: 170 },
+    accessPoint: { x: 416, y: 170 },
+  },
+  'Aisle 05': {
+    category: 'Breakfast',
+    zoneHeader: 'AISLE 05 · CEREAL',
+    pkgType: 'box',
+    color: '#a87d4c',
+    accent: '#eedcc4',
+    pin: { x: 476, y: 170 },
+    accessPoint: { x: 482, y: 170 },
+  },
+  'Aisle 06': {
+    category: 'Coffee & tea',
+    zoneHeader: 'AISLE 06 · COFFEE',
+    pkgType: 'bag',
+    color: '#52382b',
+    accent: '#e3cbb0',
+    pin: { x: 542, y: 170 },
+    accessPoint: { x: 548, y: 170 },
+  },
+  'Aisle 07': {
+    category: 'Beverages',
+    zoneHeader: 'AISLE 07 · DRINKS',
+    pkgType: 'bottle',
+    color: '#3f7d6e',
+    accent: '#d6f2eb',
+    pin: { x: 608, y: 170 },
+    accessPoint: { x: 614, y: 170 },
+  },
+  'Aisle 08': {
+    category: 'Plant dairy',
+    zoneHeader: 'AISLE 08 · MILK',
+    pkgType: 'carton',
+    color: '#7da1b8',
+    accent: '#e1eff7',
+    pin: { x: 674, y: 170 },
+    accessPoint: { x: 680, y: 170 },
+  },
+  'Aisle 09': {
+    category: 'Frozen foods',
+    zoneHeader: 'AISLE 09 · FROZEN',
+    pkgType: 'bag',
+    color: '#634c8c',
+    accent: '#e2daf2',
+    pin: { x: 742, y: 170 },
+    accessPoint: { x: 754, y: 170 },
+  },
+};
+
+// [id, name, qty, price, shortLocation, shelfDetail]
+const EXTRA_SKUS = [
+  ['swiss-cheese', 'Swiss cheese', '8 oz', 4.79, 'Dairy D1', 'Case 03 · Cheese'],
+  ['provolone', 'Provolone cheese', '8 oz', 4.49, 'Dairy D1', 'Case 03 · Cheese'],
+  ['parmesan', 'Parmesan cheese', '5 oz', 5.29, 'Dairy D1', 'Case 04 · Hard cheese'],
+  ['feta', 'Feta cheese', '6 oz', 4.29, 'Dairy D1', 'Case 04 · Specialty'],
+  ['string-cheese', 'String cheese', '12 pack', 3.99, 'Dairy D1', 'Case 03 · Snacking'],
+  ['shredded-cheese', 'Shredded cheese', '8 oz', 3.79, 'Dairy D1', 'Case 03 · Shreds'],
+  ['american-cheese', 'American cheese slices', '12 oz', 3.49, 'Dairy D1', 'Case 03 · Slices'],
+  ['brie', 'Brie cheese', '8 oz', 6.99, 'Dairy D1', 'Case 04 · Soft cheese'],
+  ['gouda', 'Gouda cheese', '8 oz', 5.49, 'Dairy D1', 'Case 04 · Specialty'],
+  ['cottage-cheese', 'Cottage cheese', '16 oz', 3.49, 'Dairy D1', 'Case 04 · Cups'],
+  ['sour-cream', 'Sour cream', '16 oz', 2.79, 'Dairy D1', 'Case 02 · Creams'],
+  ['heavy-cream', 'Heavy cream', '1 pint', 3.99, 'Dairy D1', 'Case 02 · Creams'],
+  ['half-and-half', 'Half and half', '1 pint', 2.99, 'Dairy D1', 'Case 05 · Creamer'],
+  ['skim-milk', 'Skim milk', '1 gallon', 3.49, 'Dairy D1', 'Case 05 · Milk'],
+  ['2-percent-milk', '2% milk', '1 gallon', 3.69, 'Dairy D1', 'Case 05 · Milk'],
+  ['chocolate-milk', 'Chocolate milk', '1 quart', 2.99, 'Dairy D1', 'Case 05 · Milk'],
+  ['salted-butter-sticks', 'Butter sticks', '1 lb', 4.49, 'Dairy D1', 'Case 02 · Butter'],
+  ['margarine', 'Margarine', '1 lb', 2.49, 'Dairy D1', 'Case 02 · Spreads'],
+  ['bacon', 'Bacon', '12 oz', 6.99, 'Dairy D1', 'Case 01 · Breakfast meats'],
+  ['sausage', 'Breakfast sausage', '12 oz', 5.49, 'Dairy D1', 'Case 01 · Breakfast meats'],
+  ['ham', 'Sliced ham', '8 oz', 5.99, 'Deli C1', 'Counter · Sliced meats'],
+  ['roast-beef', 'Roast beef', '8 oz', 7.49, 'Deli C1', 'Counter · Sliced meats'],
+  ['salami', 'Salami', '8 oz', 5.29, 'Deli C1', 'Counter · Sliced meats'],
+  ['chicken-salad', 'Chicken salad', '12 oz', 6.49, 'Deli C1', 'Case · Prepared'],
+  ['potato-salad', 'Potato salad', '16 oz', 4.49, 'Deli C1', 'Case · Prepared'],
+  ['coleslaw', 'Coleslaw', '16 oz', 3.99, 'Deli C1', 'Case · Prepared'],
+  ['tofu', 'Firm tofu', '14 oz', 2.99, 'Produce P3', 'Cooler · Plant protein'],
+  ['mushrooms', 'White mushrooms', '8 oz', 2.79, 'Produce P2', 'Bay · Mushrooms'],
+  ['broccoli', 'Broccoli crowns', '1 lb', 2.99, 'Produce P3', 'Bay · Crucifers'],
+  ['cauliflower', 'Cauliflower', '1 head', 3.49, 'Produce P3', 'Bay · Crucifers'],
+  ['celery', 'Celery', '1 bunch', 1.99, 'Produce P3', 'Bay · Stalks'],
+  ['onion', 'Yellow onions', '3 lb', 2.49, 'Produce P3', 'Bay · Alliums'],
+  ['red-onion', 'Red onions', '2 lb', 2.29, 'Produce P3', 'Bay · Alliums'],
+  ['green-onion', 'Green onions', '1 bunch', 1.29, 'Produce P2', 'Bay · Herbs'],
+  ['ginger', 'Fresh ginger', '4 oz', 1.79, 'Produce P3', 'Bay · Roots'],
+  ['basil', 'Fresh basil', '1 bunch', 2.49, 'Produce P2', 'Bay · Herbs'],
+  ['cilantro', 'Cilantro', '1 bunch', 1.49, 'Produce P2', 'Bay · Herbs'],
+  ['parsley', 'Parsley', '1 bunch', 1.49, 'Produce P2', 'Bay · Herbs'],
+  ['kale', 'Kale', '1 bunch', 2.29, 'Produce P3', 'Cooler · Greens'],
+  ['arugula', 'Arugula', '5 oz', 3.29, 'Produce P3', 'Cooler · Greens'],
+  ['cabbage', 'Green cabbage', '1 head', 1.99, 'Produce P3', 'Bay · Crucifers'],
+  ['zucchini', 'Zucchini', '2 pieces', 2.49, 'Produce P2', 'Bay · Squash'],
+  ['squash', 'Yellow squash', '2 pieces', 2.49, 'Produce P2', 'Bay · Squash'],
+  ['sweet-potato', 'Sweet potatoes', '2 lb', 2.99, 'Produce P3', 'Bay · Roots'],
+  ['corn', 'Fresh corn', '4 ears', 3.49, 'Produce P1', 'Bay · Corn'],
+  ['asparagus', 'Asparagus', '1 bunch', 3.99, 'Produce P2', 'Bay · Spears'],
+  ['green-beans', 'Green beans', '1 lb', 2.99, 'Produce P2', 'Bay · Beans'],
+  ['bell-pepper', 'Bell peppers', '3 pack', 3.99, 'Produce P2', 'Bay · Peppers'],
+  ['jalapeno', 'Jalapeno peppers', '8 oz', 1.99, 'Produce P2', 'Bay · Peppers'],
+  ['avocado-oil', 'Avocado oil', '500 ml', 9.99, 'Aisle 02', 'Bay · Oils'],
+  ['vegetable-oil', 'Vegetable oil', '48 oz', 4.49, 'Aisle 02', 'Bay · Oils'],
+  ['canola-oil', 'Canola oil', '48 oz', 3.99, 'Aisle 02', 'Bay · Oils'],
+  ['vinegar', 'White vinegar', '32 oz', 1.99, 'Aisle 02', 'Bay · Vinegars'],
+  ['balsamic', 'Balsamic vinegar', '16 oz', 4.99, 'Aisle 02', 'Bay · Vinegars'],
+  ['soy-sauce', 'Soy sauce', '10 oz', 2.99, 'Aisle 04', 'Bay · Asian'],
+  ['hot-sauce', 'Hot sauce', '5 oz', 2.49, 'Aisle 04', 'Bay · Condiments'],
+  ['mustard', 'Yellow mustard', '14 oz', 1.99, 'Aisle 04', 'Bay · Condiments'],
+  ['mayonnaise', 'Mayonnaise', '30 oz', 4.49, 'Aisle 04', 'Bay · Condiments'],
+  ['relish', 'Sweet relish', '10 oz', 1.99, 'Aisle 04', 'Bay · Condiments'],
+  ['salsa', 'Chunky salsa', '16 oz', 3.49, 'Aisle 04', 'Bay · Salsa'],
+  ['guacamole', 'Guacamole', '8 oz', 4.29, 'Deli C1', 'Case · Dips'],
+  ['ranch', 'Ranch dressing', '16 oz', 3.29, 'Aisle 04', 'Bay · Dressings'],
+  ['italian-dressing', 'Italian dressing', '16 oz', 2.99, 'Aisle 04', 'Bay · Dressings'],
+  ['soup', 'Chicken noodle soup', '10.5 oz', 1.79, 'Aisle 04', 'Bay · Soup'],
+  ['tomato-soup', 'Tomato soup', '10.5 oz', 1.79, 'Aisle 04', 'Bay · Soup'],
+  ['tuna', 'Canned tuna', '5 oz', 1.49, 'Aisle 04', 'Bay · Fish'],
+  ['salmon-can', 'Canned salmon', '6 oz', 3.49, 'Aisle 04', 'Bay · Fish'],
+  ['chickpeas', 'Chickpeas', '15 oz', 1.29, 'Aisle 04', 'Bay · Beans'],
+  ['kidney-beans', 'Kidney beans', '15 oz', 1.29, 'Aisle 04', 'Bay · Beans'],
+  ['lentils', 'Dried lentils', '1 lb', 2.49, 'Aisle 03', 'Bay · Legumes'],
+  ['quinoa', 'Quinoa', '16 oz', 5.49, 'Aisle 03', 'Bay · Grains'],
+  ['couscous', 'Couscous', '10 oz', 2.99, 'Aisle 03', 'Bay · Grains'],
+  ['flour', 'All-purpose flour', '5 lb', 3.99, 'Aisle 02', 'Bay · Baking'],
+  ['sugar', 'Granulated sugar', '4 lb', 3.49, 'Aisle 02', 'Bay · Baking'],
+  ['brown-sugar', 'Brown sugar', '2 lb', 2.99, 'Aisle 02', 'Bay · Baking'],
+  ['powdered-sugar', 'Powdered sugar', '2 lb', 2.49, 'Aisle 02', 'Bay · Baking'],
+  ['baking-soda', 'Baking soda', '16 oz', 1.29, 'Aisle 02', 'Bay · Baking'],
+  ['baking-powder', 'Baking powder', '8 oz', 2.29, 'Aisle 02', 'Bay · Baking'],
+  ['yeast', 'Active dry yeast', '3 pack', 1.99, 'Aisle 02', 'Bay · Baking'],
+  ['vanilla', 'Vanilla extract', '2 oz', 5.99, 'Aisle 02', 'Bay · Baking'],
+  ['cinnamon', 'Ground cinnamon', '2 oz', 2.49, 'Aisle 02', 'Bay · Spices'],
+  ['paprika', 'Paprika', '2 oz', 2.29, 'Aisle 02', 'Bay · Spices'],
+  ['cumin', 'Ground cumin', '2 oz', 2.29, 'Aisle 02', 'Bay · Spices'],
+  ['oregano', 'Dried oregano', '1 oz', 1.99, 'Aisle 02', 'Bay · Spices'],
+  ['garlic-powder', 'Garlic powder', '3 oz', 2.49, 'Aisle 02', 'Bay · Spices'],
+  ['onion-powder', 'Onion powder', '3 oz', 2.49, 'Aisle 02', 'Bay · Spices'],
+  ['chili-powder', 'Chili powder', '3 oz', 2.49, 'Aisle 02', 'Bay · Spices'],
+  ['honey', 'Honey', '12 oz', 5.49, 'Aisle 05', 'Bay · Sweeteners'],
+  ['jam', 'Strawberry jam', '18 oz', 3.99, 'Aisle 05', 'Bay · Spreads'],
+  ['jelly', 'Grape jelly', '18 oz', 2.99, 'Aisle 05', 'Bay · Spreads'],
+  ['nutella', 'Chocolate hazelnut spread', '13 oz', 4.49, 'Aisle 05', 'Bay · Spreads'],
+  ['oats', 'Rolled oats', '42 oz', 4.29, 'Aisle 05', 'Bay · Oats'],
+  ['oatmeal', 'Instant oatmeal', '10 pack', 3.49, 'Aisle 05', 'Bay · Oats'],
+  ['pancake-mix', 'Pancake mix', '32 oz', 3.29, 'Aisle 05', 'Bay · Breakfast'],
+  ['waffles', 'Frozen waffles', '10 count', 3.49, 'Aisle 09', 'Freezer · Breakfast'],
+  ['bagel-bites', 'Bagel bites', '40 count', 6.99, 'Aisle 09', 'Freezer · Snacks'],
+  ['chicken-nuggets', 'Chicken nuggets', '2 lb', 7.99, 'Aisle 09', 'Freezer · Meals'],
+  ['fish-sticks', 'Fish sticks', '20 oz', 5.49, 'Aisle 09', 'Freezer · Meals'],
+  ['frozen-broccoli', 'Frozen broccoli', '16 oz', 2.29, 'Aisle 09', 'Freezer · Veg'],
+  ['frozen-corn', 'Frozen corn', '16 oz', 2.29, 'Aisle 09', 'Freezer · Veg'],
+  ['frozen-spinach', 'Frozen spinach', '10 oz', 1.99, 'Aisle 09', 'Freezer · Veg'],
+  ['ice-cream-bars', 'Ice cream bars', '6 pack', 4.99, 'Aisle 09', 'Freezer · Desserts'],
+  ['popsicles', 'Popsicles', '12 pack', 3.49, 'Aisle 09', 'Freezer · Desserts'],
+  ['frozen-burrito', 'Frozen burritos', '8 pack', 6.49, 'Aisle 09', 'Freezer · Meals'],
+  ['lasagna', 'Frozen lasagna', '2 lb', 8.99, 'Aisle 09', 'Freezer · Meals'],
+  ['pretzels', 'Pretzels', '16 oz', 2.99, 'Aisle 01', 'Bay · Snacks'],
+  ['crackers', 'Saltine crackers', '16 oz', 2.49, 'Aisle 01', 'Bay · Crackers'],
+  ['graham-crackers', 'Graham crackers', '14 oz', 3.29, 'Aisle 01', 'Bay · Crackers'],
+  ['cookies', 'Chocolate chip cookies', '14 oz', 3.99, 'Aisle 01', 'Bay · Cookies'],
+  ['granola-bars', 'Granola bars', '8 pack', 3.99, 'Aisle 01', 'Bay · Bars'],
+  ['trail-mix', 'Trail mix', '12 oz', 4.49, 'Aisle 01', 'Bay · Nuts'],
+  ['cashews', 'Cashews', '10 oz', 6.99, 'Aisle 01', 'Bay · Nuts'],
+  ['walnuts', 'Walnuts', '10 oz', 5.99, 'Aisle 01', 'Bay · Nuts'],
+  ['raisins', 'Raisins', '12 oz', 2.99, 'Aisle 01', 'Bay · Dried fruit'],
+  ['applesauce', 'Applesauce', '6 pack', 2.99, 'Aisle 05', 'Bay · Fruit cups'],
+  ['pudding', 'Chocolate pudding cups', '6 pack', 2.49, 'Aisle 05', 'Bay · Desserts'],
+  ['tortillas', 'Flour tortillas', '10 count', 2.99, 'Aisle 03', 'Bay · Tortillas'],
+  ['taco-shells', 'Taco shells', '12 count', 2.49, 'Aisle 03', 'Bay · Tortillas'],
+  ['pita', 'Pita bread', '6 pack', 2.99, 'Bakery B1', 'Rack · Flatbreads'],
+  ['english-muffins', 'English muffins', '6 pack', 3.29, 'Bakery B1', 'Rack · Breakfast'],
+  ['hot-dog-buns', 'Hot dog buns', '8 pack', 2.49, 'Bakery B1', 'Rack · Buns'],
+  ['hamburger-buns', 'Hamburger buns', '8 pack', 2.49, 'Bakery B1', 'Rack · Buns'],
+  ['dinner-rolls', 'Dinner rolls', '12 pack', 3.29, 'Bakery B1', 'Rack · Rolls'],
+  ['donuts', 'Glazed donuts', '6 pack', 4.49, 'Bakery B1', 'Case · Pastries'],
+  ['muffins', 'Blueberry muffins', '4 pack', 4.29, 'Bakery B1', 'Case · Pastries'],
+  ['cake', 'Chocolate cake', '1 cake', 8.99, 'Bakery B1', 'Case · Cakes'],
+  ['pie', 'Apple pie', '1 pie', 7.99, 'Bakery B1', 'Case · Pies'],
+  ['ground-beef', 'Ground beef', '1 lb', 6.49, 'Dairy D1', 'Case · Meats'],
+  ['chicken-breast', 'Chicken breast', '1.5 lb', 8.99, 'Dairy D1', 'Case · Poultry'],
+  ['chicken-thighs', 'Chicken thighs', '1.5 lb', 6.99, 'Dairy D1', 'Case · Poultry'],
+  ['salmon', 'Fresh salmon fillet', '12 oz', 11.99, 'Deli C1', 'Counter · Seafood'],
+  ['shrimp', 'Raw shrimp', '1 lb', 9.99, 'Aisle 09', 'Freezer · Seafood'],
+  ['tofu-extra', 'Extra firm tofu', '14 oz', 2.99, 'Produce P3', 'Cooler · Plant protein'],
+  ['soy-milk', 'Soy milk', '1 litre', 3.49, 'Aisle 08', 'Bay · Alt milk'],
+  ['coconut-milk', 'Coconut milk', '1 litre', 3.79, 'Aisle 08', 'Bay · Alt milk'],
+  ['lemonade', 'Lemonade', '64 oz', 2.99, 'Aisle 07', 'Bay · Juice'],
+  ['apple-juice', 'Apple juice', '64 oz', 3.29, 'Aisle 07', 'Bay · Juice'],
+  ['cranberry-juice', 'Cranberry juice', '64 oz', 3.49, 'Aisle 07', 'Bay · Juice'],
+  ['iced-tea', 'Iced tea', '64 oz', 2.79, 'Aisle 07', 'Bay · Tea'],
+  ['energy-drink', 'Energy drink 4-pack', '4 cans', 7.99, 'Aisle 07', 'Bay · Energy'],
+  ['sports-drink', 'Sports drink', '8 pack', 6.49, 'Aisle 07', 'Bay · Sports'],
+  ['seltzer', 'Flavored seltzer', '12 pack', 5.49, 'Aisle 07', 'Bay · Seltzer'],
+  ['ginger-ale', 'Ginger ale', '12 pack', 5.99, 'Aisle 07', 'Bay · Soft drinks'],
+  ['root-beer', 'Root beer', '12 pack', 5.99, 'Aisle 07', 'Bay · Soft drinks'],
+  ['black-tea', 'Black tea bags', '40 count', 3.99, 'Aisle 06', 'Bay · Tea'],
+  ['chai', 'Chai tea latte mix', '8 pack', 4.49, 'Aisle 06', 'Bay · Tea'],
+  ['ground-coffee', 'Ground coffee', '12 oz', 8.99, 'Aisle 06', 'Bay · Coffee'],
+  ['coffee-filters', 'Coffee filters', '100 count', 2.99, 'Aisle 06', 'Bay · Coffee'],
+  ['creamer', 'Coffee creamer', '32 oz', 4.29, 'Aisle 08', 'Bay · Creamer'],
+  ['whipped-cream', 'Whipped cream', '13 oz', 3.49, 'Dairy D1', 'Case · Toppings'],
+  ['eggs-dozen', 'Large eggs', '12 pack', 3.99, 'Dairy D1', 'Case · Eggs'],
+  ['egg-whites', 'Egg whites', '16 oz', 4.49, 'Dairy D1', 'Case · Eggs'],
+  ['blueberries', 'Blueberries', '1 pint', 4.99, 'Produce P1', 'Bay · Berries'],
+  ['raspberries', 'Raspberries', '6 oz', 4.49, 'Produce P1', 'Bay · Berries'],
+  ['blackberries', 'Blackberries', '6 oz', 4.49, 'Produce P1', 'Bay · Berries'],
+  ['grapes', 'Red grapes', '2 lb', 4.99, 'Produce P1', 'Bay · Grapes'],
+  ['watermelon', 'Watermelon', '1 mini', 5.99, 'Produce P1', 'Bay · Melons'],
+  ['cantaloupe', 'Cantaloupe', '1 melon', 3.99, 'Produce P1', 'Bay · Melons'],
+  ['pineapple', 'Pineapple', '1 whole', 3.49, 'Produce P1', 'Bay · Tropical'],
+  ['mango', 'Mango', '2 pieces', 2.99, 'Produce P1', 'Bay · Tropical'],
+  ['kiwi', 'Kiwi', '4 pack', 2.49, 'Produce P1', 'Bay · Tropical'],
+  ['pears', 'Pears', '4 pieces', 3.49, 'Produce P1', 'Bay · Fruit'],
+  ['peaches', 'Peaches', '4 pieces', 3.99, 'Produce P1', 'Bay · Fruit'],
+  ['plums', 'Plums', '4 pieces', 3.49, 'Produce P1', 'Bay · Fruit'],
+  ['cherries', 'Cherries', '1 lb', 5.99, 'Produce P1', 'Bay · Fruit'],
+  ['lime', 'Limes', '4 pieces', 1.99, 'Produce P2', 'Bay · Citrus'],
+  ['grapefruit', 'Grapefruit', '3 pieces', 2.99, 'Produce P1', 'Bay · Citrus'],
+];
+
+function buildExtraCatalog() {
+  const seen = new Set(CATALOG_CORE.map((item) => item.id));
+  const extras = [];
+  EXTRA_SKUS.forEach((row, idx) => {
+    const [id, name, qty, price, loc, shelf] = row;
+    if (seen.has(id)) return;
+    const preset = ZONE_PRESETS[loc];
+    if (!preset) return;
+    seen.add(id);
+    const dy = (idx % 7) * 4 - 12;
+    extras.push({
+      id,
+      name,
+      qty,
+      price,
+      shortLocation: loc,
+      category: preset.category,
+      zoneHeader: preset.zoneHeader,
+      shelfDetail: shelf,
+      lookFor: name,
+      pkgType: preset.pkgType,
+      color: preset.color,
+      accent: preset.accent,
+      pin: { x: preset.pin.x, y: preset.pin.y + dy },
+      accessPoint: { x: preset.accessPoint.x, y: preset.accessPoint.y + dy },
+    });
+  });
+  return extras;
+}
+
+export const CATALOG = [...CATALOG_CORE, ...buildExtraCatalog()];
+
 export const DEFAULT_SAMPLE_IDS = [
   'bananas',
   'avocados',
@@ -1018,112 +1360,93 @@ export const LARGE_TRIP_IDS = [
   'frozen-berries',
 ];
 
-// Common shopper shorthand → catalog ids for paper-list & free-text matching
-const CATALOG_ALIASES = {
-  banana: 'bananas',
-  bananas: 'bananas',
-  avocado: 'avocados',
-  avocados: 'avocados',
-  bread: 'sourdough',
-  sourdough: 'sourdough',
-  'sourdough bread': 'sourdough',
-  pasta: 'penne',
-  penne: 'penne',
-  'penne pasta': 'penne',
+// Preferred shorthand when several SKUs share a token (e.g. cheese → cheddar)
+const ALIAS_PRIORITY = {
+  cheese: 'cheddar-cheese',
   milk: 'whole-milk',
-  'whole milk': 'whole-milk',
-  'oat milk': 'oat-milk',
-  oatmilk: 'oat-milk',
+  bread: 'sourdough',
+  pasta: 'penne',
   yogurt: 'greek-yogurt',
   yoghurt: 'greek-yogurt',
-  'greek yogurt': 'greek-yogurt',
-  chips: 'tortilla-chips',
-  'tortilla chips': 'tortilla-chips',
-  almonds: 'roasted-almonds',
-  nuts: 'roasted-almonds',
-  oil: 'olive-oil',
-  'olive oil': 'olive-oil',
-  'extra virgin olive oil': 'olive-oil',
-  tomatoes: 'roma-tomatoes',
-  tomato: 'roma-tomatoes',
-  'crushed tomatoes': 'crushed-tomatoes',
-  granola: 'honey-granola',
-  cereal: 'corn-flakes',
-  coffee: 'espresso-beans',
-  espresso: 'espresso-beans',
-  'coffee beans': 'espresso-beans',
-  water: 'sparkling-water',
-  sparkling: 'sparkling-water',
-  'sparkling water': 'sparkling-water',
-  berries: 'frozen-berries',
-  'frozen berries': 'frozen-berries',
-  hummus: 'roasted-hummus',
   eggs: 'free-range-eggs',
   egg: 'free-range-eggs',
-  croissants: 'butter-croissants',
-  croissant: 'butter-croissants',
-  apples: 'honeycrisp-apples',
-  apple: 'honeycrisp-apples',
-  spinach: 'baby-spinach',
-  'baby spinach': 'baby-spinach',
-  cheese: 'cheddar-cheese',
-  cheddar: 'cheddar-cheese',
-  'cheddar cheese': 'cheddar-cheese',
   butter: 'salted-butter',
-  'cream cheese': 'cream-cheese',
-  mozzarella: 'mozzarella',
-  'fresh mozzarella': 'mozzarella',
-  strawberries: 'strawberries',
-  strawberry: 'strawberries',
-  lemons: 'lemons',
-  lemon: 'lemons',
-  carrots: 'carrots',
-  carrot: 'carrots',
-  garlic: 'garlic',
-  potatoes: 'russet-potatoes',
-  potato: 'russet-potatoes',
-  cucumbers: 'cucumbers',
-  cucumber: 'cucumbers',
-  oranges: 'navel-oranges',
-  orange: 'navel-oranges',
-  lettuce: 'romaine-hearts',
-  romaine: 'romaine-hearts',
-  bagels: 'blueberry-bagels',
-  bagel: 'blueberry-bagels',
-  turkey: 'sliced-turkey',
-  'sliced turkey': 'sliced-turkey',
-  popcorn: 'popcorn',
-  chocolate: 'dark-chocolate',
-  salt: 'sea-salt',
-  pepper: 'black-pepper',
-  'peanut butter': 'peanut-butter',
-  rice: 'jasmine-rice',
-  spaghetti: 'spaghetti',
-  marinara: 'marinara-sauce',
-  'pasta sauce': 'marinara-sauce',
-  'black beans': 'black-beans',
-  broth: 'chicken-broth',
-  'chicken broth': 'chicken-broth',
-  syrup: 'maple-syrup',
-  'maple syrup': 'maple-syrup',
-  'corn flakes': 'corn-flakes',
-  tea: 'green-tea',
-  'green tea': 'green-tea',
-  cocoa: 'hot-cocoa',
-  'hot chocolate': 'hot-cocoa',
+  coffee: 'espresso-beans',
+  water: 'sparkling-water',
   juice: 'orange-juice',
-  'orange juice': 'orange-juice',
   soda: 'cola',
   coke: 'cola',
-  cola: 'cola',
-  'almond milk': 'almond-milk',
+  oil: 'olive-oil',
+  rice: 'jasmine-rice',
+  beans: 'black-beans',
+  chicken: 'chicken-breast',
+  beef: 'ground-beef',
   pizza: 'frozen-pizza',
   'ice cream': 'vanilla-ice-cream',
-  peas: 'frozen-peas',
-  'frozen peas': 'frozen-peas',
-  ketchup: 'ketchup',
-  catsup: 'ketchup',
+  chips: 'tortilla-chips',
+  nuts: 'roasted-almonds',
+  tea: 'green-tea',
+  cereal: 'corn-flakes',
+  tomatoes: 'roma-tomatoes',
+  tomato: 'roma-tomatoes',
+  apples: 'honeycrisp-apples',
+  apple: 'honeycrisp-apples',
+  lettuce: 'romaine-hearts',
+  onions: 'onion',
+  onion: 'onion',
+  peppers: 'bell-pepper',
+  pepper: 'black-pepper',
+  cream: 'heavy-cream',
+  sugar: 'sugar',
+  flour: 'flour',
 };
+
+const ALIAS_STOP = new Set([
+  'the', 'and', 'or', 'of', 'a', 'an', 'with', 'for', 'in', 'to',
+  'organic', 'fresh', 'free', 'range', 'mixed', 'whole', 'baby', 'roasted',
+  'extra', 'virgin', 'pack', 'count', 'oz', 'lb', 'large', 'mini', 'raw',
+  'sliced', 'dried', 'ground', 'instant', 'all', 'purpose', 'classic',
+]);
+
+function tokenizeName(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s%]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !ALIAS_STOP.has(w));
+}
+
+function buildCatalogAliases(catalog) {
+  const aliases = { ...ALIAS_PRIORITY };
+  for (const item of catalog) {
+    const name = item.name.toLowerCase();
+    aliases[name] = item.id;
+    aliases[name.replace(/-/g, ' ')] = item.id;
+    const words = tokenizeName(item.name);
+    for (const w of words) {
+      if (w.length < 3) continue;
+      if (!aliases[w]) aliases[w] = item.id;
+      if (w.endsWith('s') && w.length > 4) {
+        const singular = w.slice(0, -1);
+        if (!aliases[singular]) aliases[singular] = item.id;
+      } else if (!w.endsWith('s')) {
+        const plural = `${w}s`;
+        if (!aliases[plural]) aliases[plural] = item.id;
+      }
+    }
+    if (words.length >= 2) {
+      const last = words[words.length - 1];
+      if (last.length >= 3 && ALIAS_PRIORITY[last]) {
+        aliases[last] = ALIAS_PRIORITY[last];
+      }
+    }
+  }
+  // Force priority overrides last
+  Object.assign(aliases, ALIAS_PRIORITY);
+  return aliases;
+}
+
+const CATALOG_ALIASES = buildCatalogAliases(CATALOG);
 
 export function getCatalogItem(id) {
   return CATALOG.find((item) => item.id === id) || null;
@@ -1170,31 +1493,40 @@ export function matchCatalogItem(rawName) {
   const q = normalizeQuery(rawName);
   if (!q) return null;
 
-  const aliasId = CATALOG_ALIASES[q];
-  if (aliasId) {
-    const aliasHit = getCatalogItem(aliasId);
-    if (aliasHit) return { ...aliasHit, available: true };
+  const tryAlias = (key) => {
+    const id = CATALOG_ALIASES[key];
+    return id ? getCatalogItem(id) : null;
+  };
+
+  let hit =
+    tryAlias(q) ||
+    CATALOG.find((item) => item.name.toLowerCase() === q) ||
+    null;
+
+  if (!hit && q.endsWith('s') && q.length > 4) hit = tryAlias(q.slice(0, -1));
+  if (!hit && !q.endsWith('s')) hit = tryAlias(`${q}s`);
+
+  if (!hit) {
+    const qTokens = tokenizeName(q);
+    const ranked = [];
+    for (const item of CATALOG) {
+      const name = item.name.toLowerCase();
+      const words = tokenizeName(item.name);
+      let score = 0;
+      if (name === q) score = 100;
+      else if (name.startsWith(q)) score = 92;
+      else if (words.includes(q)) score = 90;
+      else if (qTokens.length && qTokens.every((t) => words.includes(t) || name.includes(t))) score = 86;
+      else if (qTokens.some((t) => t.length >= 3 && words.includes(t))) score = 78;
+      else if (q.length >= 3 && name.includes(q)) score = 72;
+      else if (words.some((w) => w.startsWith(q) && q.length >= 3)) score = 70;
+      if (score > 0) ranked.push({ item, score });
+    }
+    ranked.sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name));
+    if (ranked[0]?.score >= 70) hit = ranked[0].item;
   }
 
-  const exact = CATALOG.find((item) => item.name.toLowerCase() === q);
-  if (exact) return { ...exact, available: true };
-
-  // Fuzzy fallback so shorthand like "cheese" / "yogurt" still lands on a carried SKU
-  const ranked = [];
-  for (const item of CATALOG) {
-    const name = item.name.toLowerCase();
-    const words = name.split(/\s+/);
-    let score = 0;
-    if (name.startsWith(q)) score = 90;
-    else if (words.some((w) => w === q)) score = 88;
-    else if (words.some((w) => w.startsWith(q) && q.length >= 3)) score = 80;
-    else if (q.length >= 3 && name.includes(q)) score = 70;
-    if (score > 0) ranked.push({ item, score });
-  }
-  ranked.sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name));
-  if (ranked[0]?.score >= 70) return { ...ranked[0].item, available: true };
-
-  return null;
+  return hit ? { ...hit, available: true } : null;
 }
 
 export function searchCatalog(rawQuery, { excludeIds = [], limit = 8 } = {}) {
