@@ -2,7 +2,7 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208h';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208i';
 import {
   DEFAULT_PAPER_NAMES,
   DEFAULT_SAMPLE_IDS,
@@ -14,11 +14,11 @@ import {
   matchCatalogItem,
   matchPaperList,
   searchCatalog,
-} from './data.js?v=20261208h';
-import { StoreMapRenderer } from './map.js?v=20261208h';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208h';
-import { Store3DEngine } from './store3d.js?v=20261208h';
-import { SessionTelemetry } from './telemetry.js?v=20261208h';
+} from './data.js?v=20261208i';
+import { StoreMapRenderer } from './map.js?v=20261208i';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208i';
+import { Store3DEngine } from './store3d.js?v=20261208i';
+import { SessionTelemetry } from './telemetry.js?v=20261208i';
 
 const telemetry = new SessionTelemetry();
 

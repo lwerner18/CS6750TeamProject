@@ -1,5 +1,5 @@
 // Direction-aware orthogonal store walkway pathfinding & zero-backtracking serpentine route optimizer
-import { WALKWAY_SEGMENTS } from './data.js?v=20261208h';
+import { WALKWAY_SEGMENTS } from './data.js?v=20261208i';
 
 const EPS = 0.01;
 

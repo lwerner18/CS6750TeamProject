@@ -386,7 +386,7 @@ export const DEFAULT_SAMPLE_IDS = [
   'greek-yogurt',
 ];
 
-// Handwritten paper-list names shown on Scan (includes one item Greenway Market does not carry)
+// Handwritten paper-list names shown on Scan
 export const DEFAULT_PAPER_NAMES = [
   'Avocados',
   'Bananas',
@@ -394,7 +394,6 @@ export const DEFAULT_PAPER_NAMES = [
   'Penne pasta',
   'Greek yogurt',
   'Oat milk',
-  'Dragon fruit',
 ];
 
 export const LARGE_TRIP_IDS = [
