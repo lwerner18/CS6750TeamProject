@@ -2,23 +2,23 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261208g';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261208h';
 import {
   DEFAULT_PAPER_NAMES,
   DEFAULT_SAMPLE_IDS,
   ENTRANCE_POS,
   LARGE_TRIP_IDS,
-  createCustomItem,
+  createUnavailableItem,
   getCatalogItem,
   isRoutableItem,
   matchCatalogItem,
   matchPaperList,
   searchCatalog,
-} from './data.js?v=20261208g';
-import { StoreMapRenderer } from './map.js?v=20261208g';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208g';
-import { Store3DEngine } from './store3d.js?v=20261208g';
-import { SessionTelemetry } from './telemetry.js?v=20261208g';
+} from './data.js?v=20261208h';
+import { StoreMapRenderer } from './map.js?v=20261208h';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261208h';
+import { Store3DEngine } from './store3d.js?v=20261208h';
+import { SessionTelemetry } from './telemetry.js?v=20261208h';
 
 const telemetry = new SessionTelemetry();
 
@@ -465,8 +465,8 @@ function resolveAndAddItemName(rawName, source = 'review') {
     return true;
   }
 
-  // Free text: invent a plausible aisle placement so anything can be added
-  addItemToList(createCustomItem(raw), source);
+  // Keep unknown free-text items on the list, but skip map/route (not carried here)
+  addItemToList(createUnavailableItem(raw), source);
   return true;
 }
 
@@ -1018,10 +1018,6 @@ function scheduleTripComplete() {
     const allCollected =
       routable.length > 0 && routable.every((i) => state.packedIds.has(i.id));
     if (allCollected) {
-      // Drop unavailable leftovers before ending — they were never shoppable
-      if (getUnavailableItems().length > 0) {
-        state.items = routable;
-      }
       openTripCompleteModal();
     }
   }, 520);
