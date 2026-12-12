@@ -2,7 +2,7 @@
 // visible wire shopping cart basket with illustrated physical groceries,
 // and the compact handlebar-mounted "aisle" Smart Cart 024 tablet
 
-import { renderBasketItemArtwork } from './basketArt.js?v=20261209a';
+import { renderBasketItemArtwork } from './basketArt.js?v=20261212a';
 import {
   DEFAULT_PAPER_NAMES,
   DEFAULT_SAMPLE_IDS,
@@ -14,11 +14,11 @@ import {
   matchCatalogItem,
   matchPaperList,
   searchCatalog,
-} from './data.js?v=20261209a';
-import { StoreMapRenderer } from './map.js?v=20261209a';
-import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261209a';
-import { Store3DEngine } from './store3d.js?v=20261209a';
-import { SessionTelemetry } from './telemetry.js?v=20261209a';
+} from './data.js?v=20261212a';
+import { StoreMapRenderer } from './map.js?v=20261212a';
+import { optimizeShoppingOrder, yawToCardinalDir } from './router.js?v=20261212a';
+import { Store3DEngine } from './store3d.js?v=20261212a';
+import { SessionTelemetry } from './telemetry.js?v=20261212a';
 
 const telemetry = new SessionTelemetry();
 
@@ -526,6 +526,8 @@ function removeItemFromList(itemId) {
   const removed = state.items.find((i) => i.id === itemId);
   state.items = state.items.filter((i) => i.id !== itemId);
   state.packedIds.delete(itemId);
+  state.basket = state.basket.filter((b) => b.key !== itemId);
+  clearTimeout(tripCompleteTimer);
   if (state.view === 'map') {
     reoptimizeRemainingItems(state.cartPos, yawToCardinalDir(state.cartYaw));
   } else {
@@ -563,9 +565,10 @@ function renderGroceryList() {
         <div class="grocery-row-meta">${
           available
             ? `${escapeHtml(item.qty)} · ${escapeHtml(item.shortLocation)}`
-            : 'Not in this store · Remove to continue'
+            : 'Not in this store'
         }</div>
       </div>
+      <button type="button" class="grocery-remove-btn" aria-label="Remove ${escapeHtml(item.name)} from list">×</button>
       ${
         available
           ? `<button
@@ -576,12 +579,12 @@ function renderGroceryList() {
       >
         ${isPacked ? '<svg viewBox="0 0 14 14" width="10" height="10" aria-hidden="true"><path d="M2.5 7.3L5.6 10.3L11.5 3.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
       </button>`
-          : `<button type="button" class="grocery-remove-unavailable" aria-label="Remove ${escapeHtml(item.name)}">Remove</button>`
+          : ''
       }
     `;
 
     row.addEventListener('click', (e) => {
-      if (e.target.closest('.grocery-check-btn') || e.target.closest('.grocery-remove-unavailable')) return;
+      if (e.target.closest('.grocery-check-btn') || e.target.closest('.grocery-remove-btn')) return;
       if (!available) {
         showToast(`${item.name} isn’t carried here — remove it or pick a substitute on Review`);
         return;
@@ -595,10 +598,14 @@ function renderGroceryList() {
       togglePackItem(item.id);
     });
 
-    row.querySelector('.grocery-remove-unavailable')?.addEventListener('click', (e) => {
+    row.querySelector('.grocery-remove-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       removeItemFromList(item.id);
-      showToast(`Removed ${item.name} (not carried at Greenway Market)`);
+      showToast(
+        available
+          ? `Removed ${item.name} from your list`
+          : `Removed ${item.name} (not carried at Greenway Market)`
+      );
     });
 
     if (isSelected) {

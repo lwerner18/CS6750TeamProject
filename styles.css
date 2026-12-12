@@ -1648,11 +1648,33 @@ input {
 .grocery-row.is-unavailable { opacity: 0.92; background: #fbf7f1; }
 .grocery-row.is-unavailable:hover { background: #f7efe4; }
 .item-index-badge.is-missing { background: #f0d7b8; color: #8a4b1f; }
-.grocery-remove-unavailable {
-  appearance: none; border: 1px solid #e2c9a8; background: #ffffff; color: #8a4b1f;
-  font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 6px; cursor: pointer; flex-shrink: 0;
+.grocery-remove-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #9ba39e;
+  font-size: 16px;
+  line-height: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
-.grocery-remove-unavailable:hover { background: #f8e8d4; }
+.grocery-remove-btn:hover {
+  background: #f0ecec;
+  color: #a13a3a;
+}
+.grocery-row.is-unavailable .grocery-remove-btn {
+  color: #8a4b1f;
+}
+.grocery-row.is-unavailable .grocery-remove-btn:hover {
+  background: #f8e8d4;
+}
 
 .map-add-item-form {
   display: flex;
